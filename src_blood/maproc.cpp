@@ -1041,13 +1041,14 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
 {
     int nID, nType, i;
     int x, y, z, a;
+    char found = 0;
     
     NAMED_TYPE searchFor[] =
     {
         OBJ_SPRITE,     gSearchStatNames[OBJ_SPRITE],
         OBJ_WALL,       gSearchStatNames[OBJ_WALL],
         OBJ_SECTOR,     gSearchStatNames[OBJ_SECTOR],
-        OBJ_NONE,       "Location..."
+        OBJ_NONE,       "Location...",
     };
 
     if (ctrl)
@@ -1075,7 +1076,7 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
             }
             else
             {
-                sprintf(buffer, "Goto %s #", gSearchStatNames[nType]);
+                sprintf(buffer, "Go to %s #", gSearchStatNames[nType]);
                 if ((nID = GetNumberBox(buffer, 0, -1)) >= 0)
                     break;
             }
@@ -1092,10 +1093,10 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
                         posx = sprite[i].x; posy = sprite[i].y;
                         posz = sprite[i].z; ang = sprite[i].ang;
                         cursectnum = sprite[i].sectnum;
+                        found = 1;
                         break;
                     }
                 }
-                if (i < 0) nID = -1;
                 break;
             case OBJ_SECTOR:
                 if (nID < numsectors)
@@ -1103,9 +1104,9 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
                     getWallCoords(sector[nID].wallptr, &posx, &posy);
                     posz = getflorzofslope(nID, posx, posy);
                     cursectnum = nID;
+                    found = 1;
                     break;
                 }
-                nID = -1;
                 break;
             case OBJ_WALL:
                 if (nID < numwalls)
@@ -1114,63 +1115,22 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
                     getWallCoords(nID, &posx, &posy);
                     posz = getflorzofslope(i, posx, posy);
                     cursectnum = i;
+                    found = 1;
                     break;
                 }
-                nID = -1;
                 break;
         }
         
-        if (nID >= 0)
-           scrSetMessage("Go to %s #%d", gSearchStatNames[nType], nID);
-        else
-            scrSetMessage ("%s not found - Sir Not Appearing In This Film", gSearchStatNames[nType]);
+        if (found)
+        {
+            clampCamera();
+            scrSetMessage("Go to %s #%d", gSearchStatNames[nType], nID);
+            return PROC_OKUB;
+        }
         
-        clampCamera();
-
-        return (nID >= 0) ? PROC_OKB : PROC_FAILB;
-    }
-	
-/* 	if (alt)  //  in case game crash debug feature
-	{
-		
-		Window dialog(0, 0, 180, 100, "Goto position");
-		
-        Label *lXPOS           = new Label(4, 8, "XPOS:");
-        EditNumber *eXPOS      = new EditNumber(40, 4, 100, 18, posx);
-		
-        Label *lYPOS           = new Label(4, 30, "YPOS:");
-        EditNumber *eYPOS      = new EditNumber(40, 26, 100, 18, posy);
-		
-        Label *lANG            = new Label(4, 52, "ANG:");
-        EditNumber *eANG       = new EditNumber(40, 48, 100, 18, ang);
-		
-		dialog.Insert(lXPOS); dialog.Insert(eXPOS);
-		dialog.Insert(lYPOS); dialog.Insert(eYPOS);
-		dialog.Insert(lANG);  dialog.Insert(eANG);
-		
-        if (ShowModal(&dialog) == mrCancel)
         return PROC_FAILB;
-	
-        int x = eXPOS->value;
-        int y = eYPOS->value;
-        short nSector = cursectnum;
-
-        updatesector(x, y, &nSector);
-		
-        if (nSector < 0)
-		
-		{
-         scrSetMessage("Coordinates X=%d Y=%d have no sector", x, y);
-         return PROC_FAILB;
-		}
-		
-        posx = x; posy = y; posz = sector[nSector].floorz; ang = eANG->value & 2047;
-        cursectnum = nSector;
-        clampCamera();
-        scrSetMessage("Goto: X-POS=%d Y-POS=%d ANG=%d Sector=%d", x, y, ang, nSector);
-        return PROC_OKUB;
-	} */
- 
+    }
+    
     if (shift)
     {
         if (gPreview.ShowMenu())
@@ -1793,7 +1753,9 @@ static char edKeyProcShared_KEY_J(char key, char ctrl, char shift, char alt)
 
                     loopDelete(ls);
                     ls = insertLoop(-1, (walltype*)wls.First(), wls.Length(), &model);
-                    nSectA = sectorofwall(ls); sectLoopTransfer(nSectB, nSectA);
+                    nSectA = sectorofwall(ls);
+                    
+                    sectContentsTransfer(nSectB, nSectA, ED32_Inside, TRANSF_LOOP);
                     sectAttach(nSectA);
                     numparts--;
 
@@ -2255,7 +2217,7 @@ static char edKeyProcShared_KEY_F5(char key, char ctrl, char shift, char alt)
                 nSect = (ED2D) ? sectorhighlight : sprite[searchwall].sectnum;
                 if (nSect >= 0)
                 {
-                    if (shift) EditSectorLighting(nSect);
+                    if (shift) EditSectorFX(nSect);
                     else EditSectorData(nSect, !ctrl);
                 }
             }
@@ -2271,7 +2233,7 @@ static char edKeyProcShared_KEY_F5(char key, char ctrl, char shift, char alt)
                 else nSect = sectorofwall((alt || i < 0) ? searchwall : i);
 
                 if (nSect < 0) i = 0;
-                else if (shift) EditSectorLighting(nSect);
+                else if (shift) EditSectorFX(nSect);
                 else EditSectorData(nSect, !ctrl);
             }
             break;
@@ -2281,7 +2243,7 @@ static char edKeyProcShared_KEY_F5(char key, char ctrl, char shift, char alt)
             {
                 hudSetLayout(&gMapedHud, kHudLayoutFull);
                 if (!shift) EditSectorData(searchsector, !ctrl);
-                else EditSectorLighting(searchsector);
+                else EditSectorFX(searchsector);
                 break;
             }
             // no break
@@ -2443,8 +2405,12 @@ static char edKeyProcShared_KEY_F11(char key, char ctrl, char shift, char alt)
     return PROC_OKB;
 }
 
-static char edKeyProcShared_KEY_N(char key, char ctrl, char shift, char alt)
+static char edKeyProcShared_KEY_SLASH(char key, char ctrl, char shift, char alt)
 {
+    if (highlightcnt <= 0
+        && highlightsectorcnt <= 0 && gListGrd.Length() <= 0)
+            return PROC_FAILB;
+    
     switch(gBatchMode & 0x03)
     {
         case 0x00: gBatchMode = 0x01; break;
@@ -2452,7 +2418,6 @@ static char edKeyProcShared_KEY_N(char key, char ctrl, char shift, char alt)
         default:   gBatchMode = 0x00; break;
     }
     
-    scrSetMessage("Batch processing mode: %s", gBatchModeNames[gBatchMode]);
     return (gBatchMode) ? PROC_OKB : PROC_FAILB;
 }
 
@@ -4033,6 +3998,9 @@ static char edKeyProc3D_KEY_2(char key, char ctrl, char shift, char alt)
 
 static char edKeyProc2D_KEY_BACKSPACE(char key, char ctrl, char shift, char alt)
 {
+    static TIMER delay;
+    int w, s; char* p;
+    
     if (pGLBuild)
     {
         pGLBuild->RemAutoPoints();
@@ -4040,7 +4008,31 @@ static char edKeyProc2D_KEY_BACKSPACE(char key, char ctrl, char shift, char alt)
         if (pGLBuild->NumPoints() <= 0)
             DELETE_AND_NULL(pGLBuild);
 
+        delay.Set(64);
         return PROC_OKB;
+    }
+
+    if (delay.Pass())
+    {
+        pointhighlight = getpointhighlight(gMisc.hgltTreshold, mousxplc, mousyplc, zoom, 0x01);
+        
+        if (pointhighlight >= 0)     searchwall = pointhighlight;
+        else if (linehighlight >= 0) searchwall = linehighlight;
+        else return PROC_FAILB;
+
+        p = buffer, w = numwalls, s = numsectors;
+        ProcessWalls(pointDelete, 0, false, false);
+        w -= numwalls, s -= numsectors;
+        
+        p += sprintf(p, "%d walls ", w);
+        if (s > 0)
+            sprintf(p, "with %d sectors ", s);
+        
+        strcat(p, "deleted");
+        scrSetMessage(buffer);
+        
+        if (w > 0 || s > 0)
+            return PROC_OKUB;
     }
 
     return PROC_FAILB;
@@ -4109,7 +4101,8 @@ static char edKeyProc2D_KEY_SPACE(char key, char ctrl, char shift, char alt)
 static char edKeyProc2D_KEY_INSERT(char key, char ctrl, char shift, char alt)
 {
     int x = mousxplc, y = mousyplc;
-    int i, j;
+    int i, j, s, e;
+    char clock;
 
     if (!pGLBuild)
     {
@@ -4118,7 +4111,7 @@ static char edKeyProc2D_KEY_INSERT(char key, char ctrl, char shift, char alt)
         {
             if (!inside(x, y, highlightsector[i])) continue;
             ProcessSectors(sectClone, -1, 0, true, buffer);
-            scrSetMessage("%s duplicated and stamped.", buffer);
+            scrSetMessage("%s duplicated.", buffer);
             hgltSectAttach(true);
             return PROC_OKUB;
         }
@@ -4126,7 +4119,7 @@ static char edKeyProc2D_KEY_INSERT(char key, char ctrl, char shift, char alt)
         if (IsHoverSprite())
         {
             ProcessSprites(sprClone, 0, true, buffer);
-            scrSetMessage("%s duplicated and stamped.", buffer);
+            scrSetMessage("%s duplicated.", buffer);
             if (pointdrag >= 0 && (pointdrag & 0xC000) != 0)
             {
                 i = j = pointdrag & 0x3FFF;
@@ -4157,7 +4150,28 @@ static char edKeyProc2D_KEY_INSERT(char key, char ctrl, char shift, char alt)
         if (!shift)
             helperDoGridCorrection(&x, &y);
 
-        if (findWallAtPos(x, y) < 0)
+        if (ctrl)
+        {
+            i = linehighlight; j = wall[i].nextsector;
+            loopGetWalls(i, &s, &e);
+            
+            if ((clock = clockdir(s)) == 0)
+                while(s <= e && wall[s].nextsector == j) s++;
+            
+            if (clock == 1 || s > e)
+            {
+                hgltReset(kHgltPoint);
+                if (loopClone(i, 0))
+                {
+                    scrSetMessage("Wall %d loop duplicated.", i);
+                    return PROC_OKUB;
+                }
+            }
+            
+            scrSetMessage("Could not duplicate loops with connections.");
+            return PROC_FAILB;
+        }
+        else if (findWallAtPos(x, y) < 0)
         {
             insertPoint(linehighlight, x, y);
             scrSetMessage("New point inserted at X:%d Y:%d", x, y);
@@ -4710,6 +4724,9 @@ int ProcessWalls(HWALLFUNC WallFunc, int nData, char both, char hglt, char* str)
                 continue;
             
             n = highlight[i];
+            if (!wallInHglt(n))
+                continue;
+
             if ((r = WallFunc(n, nData)) > 0)
             {
                 t = wall[n].nextwall;
@@ -4879,7 +4896,7 @@ INPUTPROC gEditInputShared[256] =
     { KEY_F6,           edKeyProcShared_KEY_F5          },
     { KEY_F10,          edKeyProcShared_KEY_F10         },
     { KEY_F11,          edKeyProcShared_KEY_F11         },
-    { KEY_N,            edKeyProcShared_KEY_N           },
+    { KEY_SLASH,        edKeyProcShared_KEY_SLASH       },
 };
 
 INPUTPROC gEditInput3D[256] =

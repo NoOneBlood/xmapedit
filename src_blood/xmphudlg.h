@@ -165,32 +165,32 @@ extern DIALOG_ITEM dlgXSector[];
 extern DIALOG_ITEM dlgXSectorFX[];
 extern DIALOG_ITEM dlgMapInfo[];
 
-void EditSectorData(int nSector, BOOL xFirst = TRUE);
-void EditWallData(int nWall, BOOL xFirst = TRUE);
-void EditSpriteData(int nSprite, BOOL xFirst = TRUE);
-void EditSectorLighting(int nSector);
+char EditSectorData(int nSector, BOOL xFirst = TRUE);
+char EditWallData(int nWall, BOOL xFirst = TRUE);
+char EditSpriteData(int nSprite, BOOL xFirst = TRUE);
+char EditSectorFX(int nSector);
 void ShowSectorData(int nSector, BOOL xFirst, BOOL dialog = TRUE);
 void ShowWallData(int nWall, BOOL xFirst, BOOL dialog = TRUE);
 void ShowSpriteData(int nSprite, BOOL xFirst, BOOL dialog = TRUE);
 void ShowMapInfo(BOOL showDialog);
 
-void dlgDialogToXSector(DIALOG_HANDLER* pHandle, int nSector);
-void dlgXSectorToDialog(DIALOG_HANDLER* pHandle, int nSector);
-void dlgDialogToSector(DIALOG_HANDLER* pHandle, int nSector);
-void dlgSectorToDialog(DIALOG_HANDLER* pHandle, int nSector);
+void dlgDialogToXSector(DIALOG_HANDLER* pHandle, int nSector, char flags = 0x00);
+void dlgXSectorToDialog(DIALOG_HANDLER* pHandle, int nSector, char flags = 0x00);
+void dlgDialogToSector(DIALOG_HANDLER* pHandle, int nSector, char flags = 0x00);
+void dlgSectorToDialog(DIALOG_HANDLER* pHandle, int nSector, char flags = 0x00);
 
-void dlgDialogToXSectorFX(DIALOG_HANDLER* pHandle, int nSector);
-void dlgXSectorFXToDialog(DIALOG_HANDLER* pHandle, int nSector);
+void dlgDialogToXSectorFX(DIALOG_HANDLER* pHandle, int nSector, char flags = 0x00);
+void dlgXSectorFXToDialog(DIALOG_HANDLER* pHandle, int nSector, char flags = 0x00);
 
-void dlgDialogToSprite(DIALOG_HANDLER* pHandle, int nSprite);
-void dlgDialogToXSprite(DIALOG_HANDLER* pHandle, int nSprite);
-void dlgXSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite);
-void dlgSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite);
+void dlgDialogToSprite(DIALOG_HANDLER* pHandle, int nSprite, char flags = 0x00);
+void dlgDialogToXSprite(DIALOG_HANDLER* pHandle, int nSprite, char flags = 0x00);
+void dlgXSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite, char flags = 0x00);
+void dlgSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite, char flags = 0x00);
 
-void dlgDialogToWall(DIALOG_HANDLER* pHandle, int nWall);
-void dlgWallToDialog(DIALOG_HANDLER* pHandle, int nWall);
-void dlgDialogToXWall(DIALOG_HANDLER* pHandle, int nWall);
-void dlgXWallToDialog(DIALOG_HANDLER* pHandle, int nWall);
+void dlgDialogToWall(DIALOG_HANDLER* pHandle, int nWall, char flags = 0x00);
+void dlgWallToDialog(DIALOG_HANDLER* pHandle, int nWall, char flags = 0x00);
+void dlgDialogToXWall(DIALOG_HANDLER* pHandle, int nWall, char flags = 0x00);
+void dlgXWallToDialog(DIALOG_HANDLER* pHandle, int nWall, char flags = 0x00);
 
 int dlgCopyObjectSettings(DIALOG_ITEM* pDialog, int nType, int nSrc, int nDst, char hglt);
 #endif

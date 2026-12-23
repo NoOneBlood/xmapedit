@@ -52,8 +52,6 @@ void sectChgShade(int nSect, int nOf, int nShade, int a3=0, int a4=0);
 void sectDelete(int nSector, int a1=0, int a2=0, int a3=0, int a4=0);
 void sectChgXY(int nSector, int bx, int by, int a3=0, int a4=0);
 void sectChgZ(int nSector, int bz, int a2 = 0, int flags = 0, int a4 = 0);
-void sectSetupZOffset(int nSect, sectortype* pOParent, sectortype* pNParent, int flags);
-void sectSetupZOffset(int nSect, int nParentOld, int nParentNew, int flags, int);
 int hgltSectCallFunc(HSECTORFUNCEX SectorFunc, int arg1 = 0, int arg2 = 0, int arg3 = 0, int arg4 = 0);
 
 

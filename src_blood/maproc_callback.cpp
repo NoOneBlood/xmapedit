@@ -341,6 +341,29 @@ char sprFixSector(spritetype* pSpr, int flags)
     return 1;
 }
 
+char sprFixSector2(spritetype* pSpr, int nSect)
+{
+    int s = (nSect >= 0) ? nSect : pSpr->sectnum;
+    if (FindSector(pSpr->x, pSpr->y, pSpr->z, &s))
+    {
+        if (s != pSpr->sectnum)
+            ChangeSpriteSect(pSpr->index, s);
+        
+        return 1;
+    }
+    
+    s = pSpr->sectnum;
+    if (FindSector(pSpr->x, pSpr->y, &s))
+    {
+        if (s != pSpr->sectnum)
+            ChangeSpriteSect(pSpr->index, s);
+        
+        return 1;
+    }
+    
+    return 0;
+}
+
 char sprDelete(spritetype* pSpr, int)
 {
     hgltRemove(OBJ_SPRITE, pSpr->index);
@@ -383,27 +406,9 @@ char sprShadeChg(spritetype* pSpr, int step)
 
 char sprClone(spritetype* pSpr, int)
 {
-    int i;
-    if ((i = InsertSprite(pSpr->sectnum, pSpr->statnum)) >= 0)
-    {
-        short sect = sprite[i].sectnum;
-        memcpy(&sprite[i], pSpr, sizeof(spritetype));
-        sprite[i].sectnum = sect;
-        sprite[i].index = (short)i;
-
-        ChangeSpriteSect((short)i, sect);
-
-        if (sprInHglt(pSpr->index))
-        {
-            hgltRemove(OBJ_SPRITE, pSpr->index);
-            hgltAdd(OBJ_SPRITE, sprite[i].index);
-        }
-        
-        return 1;
-    }
-    
-    return 0;
+    return sprCloneEx(pSpr, 0) >= 0;
 }
+
 
 
 ////////////////////////////////////////////////////
@@ -670,8 +675,8 @@ char floorSlopeSet(int nSect, int nVal)
     int i, z, zt, zb; 
     
     pSect = &sector[nSect];
-    if (pSect->alignto)
-        return 0;
+    //if (pSect->alignto)
+        //return 0;
     
     pSect->floorslope = (short)nVal;
 
@@ -847,8 +852,8 @@ char ceilSlopeSet(int nSect, int nVal)
     int i, z, zt, zb;
     
     pSect = &sector[nSect];
-    if (pSect->alignto)
-        return 0;
+    //if (pSect->alignto)
+        //return 0;
     
     pSect->ceilingslope = (short)nVal;
 
@@ -1126,4 +1131,137 @@ char sectClone(int nSect, int)
         gNextWall[j] = wall[s].nextwall, s++, j++;
     
     return 1;
+}
+
+
+////////////////////////////////////////////////////
+/***********************************************/
+/** OTHER FUNCTIONS                           **/
+/***********************************************/
+//////////////////
+
+char pointDelete(int nWall, int)
+{
+    int onumwalls = numwalls;
+    int nSect, i, n, s, e;
+    int wx, wy;
+
+#if 0
+    IDLIST node(1);
+    collectWallsOfNode(&node, nWall);
+    
+    if ((i = wall[nWall].point2) != nWall)  node.Remove(i);
+    if ((i = lastwall(nWall)) != nWall)     node.Remove(i);
+    if (!node.Length())                     return 0;
+    
+    for (int32_t *p = node.First(); *p >= 0; p++)
+    {
+        i = *p;
+        
+        // First try to find a sector
+        // to which it could
+        // merge.
+        
+        if ((n = wall[i].nextsector) < 0)
+            continue;
+        
+        nSect = sectorofwall(i);
+        getSectorWalls(nSect, &s, &e);
+        while(s <= e)
+        {
+            if (i != s && wall[s].nextsector == n)
+                break;
+            
+            s++;
+        }
+        
+        if (s > e)
+        {
+            if (AreaOfSector(&sector[nSect]) < AreaOfSector(&sector[n]))
+                swapValues(&n, &nSect);
+            
+            redSectorMerge(nSect, n);
+            return 1; // one merge per call
+        }
+    }
+#endif
+    
+    // There was no merge, so try to delete
+    getWallCoords(nWall, NULL, NULL, &wx, &wy);
+    dragpoint(nWall, wx, wy);
+
+    i = numwalls;
+    while(--i >= 0)
+    {
+        if (getWallLength(i) > 0)
+            continue;
+        
+        loopGetWalls(i, &s, &e);
+        
+        if (e - s < 3)
+        {
+            n = -1;
+            while(s <= e && (n = wall[s].nextsector) < 0) s++;
+            
+            if (n >= 0)
+            {
+                if ((nSect = sectorofwall(i)) < 0)
+                    continue;
+                
+                if (sector[nSect].wallnum < sector[n].wallnum
+                    || AreaOfSector(&sector[nSect]) < AreaOfSector(&sector[n]))
+                        swapValues(&n, &nSect);
+                
+                redSectorMerge(nSect, n);
+            }
+            else
+                loopDelete(i);
+        }
+        else
+        {
+            if ((n = wall[i].nextwall) >= 0)
+                wallDetach(n), wallDetach(i);
+            
+            deletePoint(i);
+        }
+        
+        i = numwalls;
+    }
+    
+    i = numwalls;
+    while(--i >= 0)
+    {
+        if (wall[i].nextwall < 0
+            && wall[i].x == wx && wall[i].y == wy && (n = findNextWall(i)) >= 0)
+                wallAttach(i, n), wallAttach(n, i);
+    }
+    
+    return onumwalls > numwalls;
+}
+
+char loopClone(int nWall, int)
+{
+    int nGrid = (grid <= 0) ? 10 : grid;
+    int offs = 2048>>nGrid;
+    int i, j, s, e;
+    
+    if ((i = loopTransfer(nWall, sectorofwall(nWall), 0x00)) >= 0)
+    {
+        loopGetWalls(i, &s, &e);
+        
+        if (clockdir(s) == 0)
+            flipwalls(s, s+e-s);
+        
+        while(s <= e)
+        {
+            hglt2dAdd(OBJ_WALL, s);
+            wall[s].x += offs;
+            wall[s].y += offs;
+            s++;
+        }
+        
+        return 1;
+    }
+    
+    return 0;
 }

@@ -41,6 +41,7 @@ unsigned int randSeed = 1;
 
 int costable[2048];
 BYTE OctantTable[8] = { 5, 6, 2, 1, 4, 7, 3, 0 };
+char visited[kMaxVisited];
 
 #if USE_OPENGL
 // test for glSwapInterval extension

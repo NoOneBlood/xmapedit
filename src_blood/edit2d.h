@@ -37,7 +37,7 @@ int findUnusedStack();
 
 void getclosestpointonwall(int x, int y, int nWall, int *nx, int *ny);
 int getlinehighlight(int nTresh, int x, int y, int nZoom);
-int getpointhighlight(int nTresh, int x, int y, int nZoom);
+int getpointhighlight(int nTresh, int x, int y, int nZoom, char flags = 0x00);
 
 #define kMaxCirclePoints 64
 class CIRCLEWALL
@@ -68,6 +68,7 @@ class CIRCLEWALL
 extern SCREEN2D gScreen2D;
 extern DOOR_ROTATE* pGDoorR;
 extern DOOR_SLIDEMARKED* pGDoorSM;
+extern DOOR_ZMOTION* pGDoorZ;
 extern CIRCLEWALL* pGCircleW;
 extern LOOPSHAPE* pGLShape;
 extern LOOPBUILD* pGLBuild;

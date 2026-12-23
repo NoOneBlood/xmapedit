@@ -33,6 +33,13 @@ NAMED_TYPE gSMDoorTypes[] =
     {1, "Curtain" },
 };
 
+char* gZDoorTypeNames[] =
+{
+    "Ceiling",
+    "Floor",
+    "Both",
+};
+
 CHECKBOX_LIST gDoorOptions[] =
 {
     {FALSE, "Create a &double door (when possible)."},
@@ -42,14 +49,16 @@ CHECKBOX_LIST gDoorOptions[] =
 
 NAMED_TYPE gDoorWizardMenu[] =
 {
-    { 1, "Create a slide marked door" },
-    { 2, "Create a rotate door" },
-    { 3, "Reverse the door &position" },
+    { 1, "Create a &slide marked door" },
+    { 2, "Create a &rotate door" },
+    { 3, "Create a &z-motion door" },
+    { 4, "Reverse the door &position" },
 };
 
 NAMED_TYPE gDoorWizardErrors[] =
 {
     {-1, "Not enough space to insert a door"},
+    {-2, "Could not insert door here"},
     {-3, "Could not find source wall"},
     {-4, "Could not find destination wall"},
     {-9, "Source wall is not solid"},
@@ -76,6 +85,7 @@ char dlgDoorWizard()
         {
             case 1:
             case 2:
+            case 3:
                 if (createCheckboxList(gDoorOptions, LENGTH(gDoorOptions), "Options", TRUE) != mrCancel)
                 {
                     if (nResult == 1)
@@ -138,9 +148,32 @@ char dlgDoorWizard()
                             Alert("Not enough %s!", tmp[i]);
                         }
                     }
+                    else if (nResult == 3)
+                    {
+                        t = (gDoorOptions[0].checkbox->checked > 0);
+                        nDoorType = (t) ? 2 : 0;
+                        
+                        if (numwalls + 8 >= kMaxWalls)              i = 0;
+                        else if (numsectors + 2 >= kMaxSectors)     i = 2;
+                        
+                        if (i < 0)
+                        {
+                            sectorToolDisableAll(1);
+
+                            pGDoorZ                      = new DOOR_ZMOTION(nDoorType, 8);
+                            pGDoorZ->prefs.reverse       = (gDoorOptions[1].checkbox->checked > 0);
+                            pGDoorZ->prefs.trPush        = (gDoorOptions[2].checkbox->checked > 0);
+                            pGDoorZ->prefs.twoSides      = t;
+                            return 1;
+                        }
+                        else
+                        {
+                            Alert("Not enough %s!", tmp[i]);
+                        }
+                    }
                 }
                 continue;
-            case 3:
+            case 4:
                 if ((t = reverseSectorPosition(nSect)) < 0)
                 {
                     if (t == -1 && wall[nWall].nextsector >= 0)
@@ -944,5 +977,338 @@ void DOOR_SLIDEMARKED::Draw(SCREEN2D* pScr)
         x1 = pScr->cscalex(pInfo[2].x); x2 = pScr->cscalex(pInfo[3].x);
         y1 = pScr->cscaley(pInfo[2].y); y2 = pScr->cscaley(pInfo[3].y);
         pScr->DrawLine(x1, y1, x2, y2, fc, 0, kPatDotted);
+    }
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+
+
+void DOOR_ZMOTION::Start(int nType, int nPad)
+{
+    prefs.type          = nType;
+    info.padding        = nPad;
+    info.canDraw        = 0;
+    info.center         = 0;
+    status              = 0;
+}
+
+void DOOR_ZMOTION::Stop()
+{
+}
+
+char DOOR_ZMOTION::Setup(int nWall, int nWidth, int x, int y)
+{
+    if ((status = SetupPrivate(nWall, nWidth, x, y)) < 0)
+        return 0;
+    
+    return 1;
+}
+
+int DOOR_ZMOTION::SetupPrivate(int nWall, int nWidth, int x, int y)
+{
+    if (nWall < 0)
+        return -3;
+    
+    SCANWALL src, self[2], oth[2]; POINT2D* p = info.point;
+    int nAng    = (GetWallAngle(nWall) + kAng90) & kAngMask;
+    int nAng180 = (nAng + kAng180) & kAngMask;
+    int zTop, zBot, w1, w2, w3, w4, s, e;
+    int d1, d2;
+    
+    info.canDraw    = 0;
+    info.width      = nWidth;
+    info.height     = 0;
+    info.sector     = sectorofwall(nWall);
+    info.numpoints  = 0;
+    d1 = d2         = 0x7FFFFFFF;
+    
+    floorGetEdgeZ(info.sector, &zBot, &zTop);
+    src.pos.New(nAng, x, y, zTop);
+    src.pos.Forward(8);
+    src.s = info.sector;
+    src.w = nWall;
+    
+    s = info.center;
+    src.pos.Left(info.width >> s);
+
+    src.pos.a = nAng180;            scanWallOfSector(&src,  &self[0], 4);
+    src.pos.a = nAng;               scanWallOfSector(&src,  &oth[0], 4);
+    src.pos.Right(info.width);      scanWallOfSector(&src,  &oth[1], 4);
+    src.pos.a = nAng180;            scanWallOfSector(&src,  &self[1], 4);
+
+    src.pos.Reset();
+    
+    w1 = self[0].w; w3 = self[1].w;
+    w2 = oth[0].w;  w4 = oth[1].w;
+
+    if (w1 < 0 && w3 < 0)
+        return -1;
+    
+    status = 0x03;
+    if (w1 < 0 || w2 < 0)   status &= ~0x01;
+    if (w3 < 0 || w4 < 0)   status &= ~0x02;
+    
+    info.canDraw = 1;
+    
+    if (status & 0x01)
+    {
+        getclosestpointonwall(self[0].pos.x, self[0].pos.y, self[0].w, &p->x, &p->y);   p++;
+        getclosestpointonwall(oth[0].pos.x,  oth[0].pos.y,  oth[0].w,  &p->x, &p->y);   p++;
+        d1 = exactDist(info.point[0].x-info.point[1].x, info.point[0].y-info.point[1].y);
+        info.numpoints += 2;
+    }
+    
+    if (status & 0x02)
+    {
+        getclosestpointonwall(self[1].pos.x, self[1].pos.y, self[1].w, &p->x, &p->y);   p++;
+        getclosestpointonwall(oth[1].pos.x,  oth[1].pos.y,  oth[1].w,  &p->x, &p->y);   p++;
+        d2 = exactDist(info.point[2].x-info.point[3].x, info.point[2].y-info.point[3].y);
+        info.numpoints += 2;
+    }
+    
+    info.height = (d1 < d2) ? d1 : d2;
+    
+    if (info.width < 16 || info.height < 128)
+        return -1;
+    
+    if ((status & 0x03) == 0x03)
+    {
+        loopGetWalls(w1, &s, &e);
+        if (!irngok(w3, s, e))
+            return -2;
+        
+        loopGetWalls(w2, &s, &e);
+        if (!irngok(w4, s, e))
+            return -2;
+    }
+    else if (status == 0x00)
+        status = 0x04;
+
+    return status;
+}
+
+void DOOR_ZMOTION::SetPadding(int nPad)
+{
+    if (info.sector < 0)
+        return;
+    
+    sectortype* pSect = &sector[info.sector];
+    int hg = (klabs(pSect->floorz - pSect->ceilingz) >> 2) >> 8;
+    info.padding = ClipRange(info.padding + nPad, -hg, hg);
+}
+
+void DOOR_ZMOTION::SetupSector(int nSect)
+{
+    sectortype* pSect = &sector[nSect];
+    XSECTOR* pXSect; walltype* pWall;
+    int nPad = info.padding << 8;
+    char reset = (status != 4);
+    int hg, s, e, n;
+
+    if (pSect->extra > 0)
+        dbDeleteXSector(pSect->extra);
+    
+    pXSect = &xsector[GetXSector(nSect)];
+    pSect->type = kSectorZMotion;
+    
+    pXSect->busyTimeA       = 8;
+    pXSect->busyTimeB       = 8;
+    pXSect->interruptable   = 1;
+    pXSect->triggerWallPush = prefs.trPush;
+    pXSect->triggerPush     = prefs.trPush;
+    
+    switch(prefs.type)
+    {
+        case 0: // ceiling
+            pXSect->onCeilZ  = pSect->ceilingz + nPad;
+            pXSect->offCeilZ = pSect->floorz;
+            
+            pXSect->onFloorZ   = pSect->floorz;
+            pXSect->offFloorZ  = pSect->floorz;
+            
+            if (reset)
+                pSect->ceilingpicnum = 0;
+            
+            break;
+        case 1: // floor
+            pXSect->onFloorZ  = pSect->floorz - nPad;
+            pXSect->offFloorZ = pSect->ceilingz;
+
+            pXSect->onCeilZ  = pSect->ceilingz;
+            pXSect->offCeilZ = pSect->ceilingz;
+            
+            if (reset)
+                pSect->floorpicnum = 0;
+            
+            break;
+        case 2: // both
+            hg = klabs(pSect->floorz - pSect->ceilingz) >> 1;
+            
+            pXSect->onCeilZ  = pSect->ceilingz + nPad;
+            pXSect->offCeilZ = pSect->ceilingz + hg;
+            
+            pXSect->onFloorZ  = pSect->floorz - nPad;
+            pXSect->offFloorZ = pSect->floorz - hg;
+            
+            if (reset)
+            {
+                pSect->floorpicnum   = 0;
+                pSect->ceilingpicnum = 0;
+            }
+            
+            break;
+    }
+    
+    pSect->ceilingz = pXSect->onCeilZ;
+    pSect->floorz   = pXSect->onFloorZ;
+    
+    if (reset)
+    {
+        floorSlopeSet(nSect, 0);
+        ceilSlopeSet(nSect, 0);
+        
+        getSectorWalls(nSect, &s, &e);
+        while(s <= e)
+        {
+            pWall = &wall[s];
+            pWall->cstat = (prefs.type == 0) ? kWallOrgBottom : 0;
+            
+            if (pWall->extra > 0)
+                dbDeleteXWall(pWall->extra);
+            
+            if ((n = pWall->nextwall) >= 0)
+            {
+                sectortype* pSect2 = &sector[pWall->nextsector];
+                if (pSect2->ceilingz > pSect->ceilingz || pSect2->floorz < pSect->floorz)
+                    pWall->cstat = 0;
+
+                pWall = &wall[n];
+                
+                if (pWall->extra > 0)
+                    dbDeleteXWall(pWall->extra);
+                
+                pWall->xpanning = 0;
+                pWall->ypanning = 0;
+                pWall->xrepeat  = 8;
+                pWall->yrepeat  = 8;
+                pWall->pal      = 0;
+                pWall->picnum   = 0;
+                pWall->cstat    = 0;
+                
+                fixrepeats(n);
+            }
+            
+            s++;
+        }
+    }
+    
+    if (prefs.reverse)
+    {
+        pSect->ceilingz = pXSect->offCeilZ;
+        pSect->floorz   = pXSect->offFloorZ;
+    }
+    
+    CleanUp();
+}
+
+void DOOR_ZMOTION::Insert()
+{
+    POINT2D* p;
+    int x1, y1, x2, y2, i, s, e;
+    int nSect = info.sector;
+    int nWall, t;
+    
+    for (i = 0; i < info.numpoints; i++)
+    {
+        getSectorWalls(nSect, &s, &e);
+        p = &info.point[i];
+        
+        while(s <= e)
+        {
+            getWallCoords(s, &x1, &y1, &x2, &y2);
+            if ((t = pointOnLine(p->x, p->y, x1, y1, x2, y2)) > 0)
+            {
+                if (t == 3)
+                    insertPoint(s, p->x, p->y);
+                
+                break;
+            }
+            
+            s++;
+        }
+    }
+    
+    if (status & 0x03)
+    {
+        if ((nWall = sectSplit(nSect, &info.point[0], 2)) >= 0)
+        {
+            if (status & 0x02)
+                nSect = sectorofwall(nWall);
+            
+            if (status & 0x01)
+            {
+                if ((nSect = wall[nWall].nextsector) < 0)
+                    nSect = sectorofwall(nWall);
+            }
+
+            if ((status & 0x03) == 0x03)
+            {
+                if ((nWall = sectSplit(nSect, &info.point[2], 2)) >= 0)
+                    nSect = sectorofwall(nWall);
+            }
+        }
+    }
+    
+    SetPadding(0);
+    SetupSector(nSect);
+}
+
+void DOOR_ZMOTION::Draw(SCREEN2D* pScr)
+{
+    char vtxColA = pScr->ColorGet(kColorBlack);
+    char vtxColB = pScr->ColorGet(kColorYellow);
+    char fc, bc;
+    
+    POINT2D* p = info.point;
+    int x1, y1, x2, y2;
+    int i, s, e;
+
+    if (!info.canDraw)
+        return;
+
+    if (status >= 0)
+        fc = pScr->ColorGet(kColorLightBlue, (status == 4) ? h : 0);
+    else 
+        fc = pScr->ColorGet(kColorRed, h);
+
+    if (status == 4)
+    {
+        getSectorWalls(info.sector, &s, &e);
+        
+        while(s <= e)
+        {
+            getWallCoords(s, &x1, &y1, &x2, &y2);
+            pScr->ScalePoints(&x1, &y1, &x2, &y2);
+            
+            pScr->DrawLine(x1, y1, x2, y2, fc, 0, kPatDotted);
+            pScr->DrawVertex(x1, y1, vtxColA, vtxColB, pScr->vertexSize);
+            pScr->DrawVertex(x2, y2, vtxColA, vtxColB, pScr->vertexSize);
+            
+            s++;
+        }
+    }
+
+    if (info.numpoints > 1)
+    {
+        for (i = 0; i < info.numpoints - 1; i+=2)
+        {
+            x1 = pScr->cscalex(p[i+0].x); x2 = pScr->cscalex(p[i+1].x);
+            y1 = pScr->cscaley(p[i+0].y); y2 = pScr->cscaley(p[i+1].y);
+            pScr->DrawLine(x1, y1, x2, y2, fc, 0, kPatDotted);
+            
+            pScr->DrawVertex(x1, y1, vtxColA, vtxColB, pScr->vertexSize);
+            pScr->DrawVertex(x2, y2, vtxColA, vtxColB, pScr->vertexSize);
+        }
     }
 }

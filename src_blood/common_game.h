@@ -780,7 +780,8 @@ ALG_RIGHT           = 0x04,
 ALG_BOTTOM          = 0x08,
 };
 
-#define kMaxObjectType 1024
+#define kMaxVisited     kMaxSectors + kMaxWalls // set to larger of kMaxSectors and kMaxWalls
+#define kMaxObjectType  1024
 
 extern int gFrameClock;
 extern int gFrameTicks;
@@ -788,6 +789,7 @@ extern int gFrame;
 extern int gFrameRate;
 extern int gGamma;
 extern Resource gSysRes;
+extern char visited[kMaxVisited];
 
 extern int costable[2048];
 
@@ -1127,7 +1129,13 @@ class VOIDLIST
 
             return Add(pData);
         }
-
+        
+        void* Add(void* pOther, char after)
+        {
+            int n = Add(&db[0], pOther, after);
+            return (void*)&db[n];
+        }
+        
         int Add(void* pData)
         {
             totalsiz += (3 * entrysiz);
@@ -1141,7 +1149,13 @@ class VOIDLIST
             memcpy(&db[totalsiz], pData, entrysiz);
             return totalsiz;
         }
-
+        
+        void* Add(void)
+        {
+            int n = Add(&db[0]);
+            return (void*)&db[n];
+        }
+        
         int Remove(void* pData)
         {
             int s, n, r = -1;
@@ -1476,7 +1490,7 @@ class SNAPSHOT_MANAGER
         int Load(int nID)
         {
             if (nID < Length())
-                return Load((SNAPSHOT*)db->First() + (sizeof(SNAPSHOT) * nID));
+                return Load((SNAPSHOT*)db->First() + nID);
             
             return 0;
         }

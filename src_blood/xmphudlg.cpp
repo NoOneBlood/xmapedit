@@ -10,9 +10,15 @@
 #include "xmpseqed.h"
 #include "tile.h"
 #include "hglt.h"
+#include "sectorfx.h"
 
 #define kMaxMessages        32
 #define kMaxMessageLength   64
+
+static char last2DMapState = 0;
+static char gNoTransluc = 0;
+static char gForceRedraw = 1;
+SNAPSHOT_MANAGER mapState(boardSnapshotMake, boardSnapshotLoad);
 
 // dialog helper function prototypes
 static char helperSetPanAngle(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key);
@@ -26,6 +32,9 @@ static char helperSetFlags(DIALOG_ITEM*, DIALOG_ITEM *control, BYTE key);
 static char helperXSectorSetData(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key);
 static char helperFindNextSide(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key);
 static char helperPickCustomDude(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key);
+static char helperPreviewFX(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key);
+
+static void sectFXPreviewInit(void);
 
 static int dlgCountItems(DIALOG_ITEM* pDlg)
 {
@@ -36,15 +45,14 @@ static int dlgCountItems(DIALOG_ITEM* pDlg)
 
 int helperPickGibType(int nGib, int objType)
 {
-    SELITEM buf, *e; VOIDLIST list(sizeof(buf));
-    short pic, pal, xr, yr;
+    SELITEM *e; VOIDLIST list(sizeof(SELITEM));
+    short pic, pal, xr, yr; char title[32];
     int i;
     
-    memset(&buf, 0, sizeof(buf));
-    strcpy(buf.name, "None");
-    buf.picnum = -1;
-    list.Add(&buf);
-    
+    e = (SELITEM*)list.Add();
+    strcpy(e->name, "None");
+    e->picnum = -1;
+
     for (i = (objType == OBJ_WALL); i < LENGTH(gibList); i++)
     {
         GIBLIST* pEntry = &gibList[i];
@@ -71,35 +79,33 @@ int helperPickGibType(int nGib, int objType)
         else
             continue;
         
-        sprintf(buf.name, "%0.31s", pEntry->name);
+        e = (SELITEM*)list.Add();
         
-        buf.picnum = pic;
-        buf.group  = pEntry->group;
-        buf.pal    = pal;
-        buf.shade  = 0;
-        buf.id     = i + (objType == OBJ_SPRITE);
+        sprintf(e->name, "%0.31s", pEntry->name);
         
-        list.Add(&buf);
+        e->picnum = pic;
+        e->group  = pEntry->group;
+        e->pal    = pal;
+        e->shade  = 0;
+        e->id     = i + (objType == OBJ_SPRITE);
     }
     
-    sprintf(buf.name, "%s gib type", gSearchStatNames[objType]);
-    if ((e = selectItem((SELITEM*)list.First(), list.Length(), nGib, buf.name)) != NULL)
+    sprintf(title, "%s gib type", gSearchStatNames[objType]);
+    if ((e = selectItem((SELITEM*)list.First(), list.Length(), nGib, title)) != NULL)
         return e->id;
     
     return -1;
 }
 
-#pragma pack(push, 1)
 struct DIALOG_INFO
 {
     unsigned int objectType                 : 8;
     DIALOG_ITEM* dialog;
-    void (*objectToDialog)(DIALOG_HANDLER*, int);
-    void (*dialogToObject)(DIALOG_HANDLER*, int);
+    void (*objectToDialog)(DIALOG_HANDLER*, int, char);
+    void (*dialogToObject)(DIALOG_HANDLER*, int, char);
     const char* pHintGroup;
     signed int objectTypeHintID             : 8;
 };
-#pragma pack(pop)
 
 DIALOG_ITEM* FindItem(DIALOG_ITEM* dialog, int nID);
 DIALOG_INFO* GetDialogInfo(DIALOG_ITEM* pDlg, int nID);
@@ -233,9 +239,9 @@ DIALOG_ITEM dlgXWall[] =
 
 
     { NO,   1,      30, 5,  kWallKey,           LIST,       "Key: %1d %-7.7s", 0, 7, gKeyItemNames },
-    { NO,   1,      30, 7,  kWallPanX,          NUMBER,     "panX = %4d", -128, 127 },
-    { NO,   1,      30, 8,  kWallPanY,          NUMBER,     "panY = %4d", -128, 127 },
-    { NO,   1,      30, 9,  kWallPanAlways,     CHECKBOX,   "always" },
+    { NO,   1,      30, 7,  kWallPanX,          NUMBER,     "panX = %4d", -128, 127, NULL, helperPreviewFX },
+    { NO,   1,      30, 8,  kWallPanY,          NUMBER,     "panY = %4d", -128, 127, NULL, helperPreviewFX },
+    { NO,   1,      30, 9,  kWallPanAlways,     CHECKBOX,   "always", 0, 1, NULL, helperPreviewFX },
 
     { NO,   1,      48, 0,  0,                  HEADER,     "Trigger Flags:" },
     { NO,   1,      48, 1,  kWallDecoupled,     CHECKBOX,   "Decoupled" },
@@ -286,42 +292,42 @@ DIALOG_ITEM dlgWall[] =
 DIALOG_ITEM dlgXSectorFX[] =
 {
     { NO,   1,      0,  0,  0,  HEADER,     "Lighting:" },
-    { NO,   1,      0,  1,  1,  LIST,       "Wave: %1d %-8s", 0, 11, gWaveNames },
-    { NO,   1,      0,  2,  2,  NUMBER,     "Amplitude: %+4d", -128, 127 },
-    { NO,   1,      0,  3,  3,  NUMBER,     "Freq:    %3d", 0, 255 },
-    { NO,   1,      0,  4,  4,  NUMBER,     "Phase:     %3d", 0, 255 },
-    { NO,   1,      0,  5,  5,  CHECKBOX,   "floor" },
-    { NO,   1,      0,  6,  6,  CHECKBOX,   "ceiling" },
-    { NO,   1,      0,  7,  7,  CHECKBOX,   "walls" },
-    { NO,   1,      0,  8,  8,  CHECKBOX,   "shadeAlways" },
+    { NO,   1,      0,  1,  1,  LIST,       "Wave: %1d %-8s",       0,      11,         gWaveNames,     helperPreviewFX },
+    { NO,   1,      0,  2,  2,  NUMBER,     "Amplitude: %+3d",      -128,   127,        NULL,           helperPreviewFX },
+    { NO,   1,      0,  3,  3,  NUMBER,     "Frequency: %3d",       0,      255,        NULL,           helperPreviewFX },
+    { NO,   1,      0,  4,  4,  NUMBER,     "Phase:     %3d",       0,      255,        NULL,           helperPreviewFX },
+    { NO,   1,      0,  5,  5,  CHECKBOX,   "Floor",                0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      0,  6,  6,  CHECKBOX,   "Ceiling",              0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      0,  7,  7,  CHECKBOX,   "Walls",                0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      0,  8,  8,  CHECKBOX,   "Always",               0,      1,          NULL,           helperPreviewFX },
 
     { NO,   1,      18, 0,  0,  HEADER,     "More Lighting:" },
-    { NO,   1,      18, 1,  9,  CHECKBOX,   "Color Lights" },
-    { NO,   1,      18, 2,  10, NUMBER,     "ceil  pal2 = %3d", 0, 15 },
-    { NO,   1,      18, 3,  11, NUMBER,     "floor pal2 = %3d", 0, 15 },
+    { NO,   1,      18, 1,  9,  CHECKBOX,   "Colored lights",       0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      18, 2,  10, NUMBER,     "Ceiling pal: %2d",     0,      15,         NULL,           helperPreviewFX },
+    { NO,   1,      18, 3,  11, NUMBER,     "Floor   pal: %2d",     0,      15,         NULL,           helperPreviewFX },
 
     { NO,   1,      37, 0,  0,  HEADER,     "Motion FX:" },
-    { NO,   1,      37, 1,  12, NUMBER,     "Speed = %4d", 0, 255 },
-    { NO,   1,      37, 2,  13, NUMBER,     "Angle = %4d", 0, kAngMask, NULL, helperSetPanAngle },
-    { NO,   1,      37, 3,  14, CHECKBOX,   "pan floor" },
-    { NO,   1,      37, 4,  15, CHECKBOX,   "pan ceiling" },
-    { NO,   1,      37, 5,  16, CHECKBOX,   "panAlways" },
-    { NO,   1,      37, 6,  17, CHECKBOX,   "drag" },
+    { NO,   1,      37, 1,  12, NUMBER,     "Speed: %-4d",          0,      255,        NULL,           helperPreviewFX },
+    { NO,   1,      37, 2,  13, NUMBER,     "Angle: %-4d",          0,      kAngMask,   NULL,           helperPreviewFX },
+    { NO,   1,      37, 3,  14, CHECKBOX,   "Pan floor",            0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      37, 4,  15, CHECKBOX,   "Pan ceiling",          0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      37, 5,  16, CHECKBOX,   "Always",               0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      37, 6,  17, CHECKBOX,   "Drag",                 0,      1,          NULL,           helperPreviewFX },
 
-    { NO,   1,      37, 8,  18, NUMBER,     "Wind vel: %4d", 0, 1023 },
-    { NO,   1,      37, 9,  19, NUMBER,     "Wind ang: %4d", 0, kAngMask, NULL, helperSetPanAngle },
-    { NO,   1,      37, 10, 20, CHECKBOX,   "Wind always" },
+    { NO,   1,      37, 8,  18, NUMBER,     "Wind vel: %-4d",       0,      1023,       NULL,           helperPreviewFX },
+    { NO,   1,      37, 9,  19, NUMBER,     "Wind ang: %-4d",       0,      kAngMask,   NULL,           helperPreviewFX },
+    { NO,   1,      37, 10, 20, CHECKBOX,   "Wind always",          0,      1,          NULL,           helperPreviewFX },
 
     { NO,   1,      55, 0,  0,  HEADER,     "Continuous motion:" },
-    { NO,   1,      55, 1,  21, NUMBER,     "Z range: %3d", 0, 31 },
-    { NO,   1,      55, 2,  22, NUMBER,     "Theta: %-4d", 0, 2047 },
-    { NO,   1,      55, 3,  23, NUMBER,     "Speed: %-4d", -2048, 2047 },
-    { NO,   1,      55, 4,  24, CHECKBOX,   "always" },
-    { NO,   1,      55, 5,  25, CHECKBOX,   "bob floor" },
-    { NO,   1,      55, 6,  26, CHECKBOX,   "bob ceiling" },
-    { NO,   1,      55, 7,  27, CHECKBOX,   "rotate" },
-    { NO,   1,      55, 9,  28, NUMBER,     "DamageType: %1d", 0, 7, NULL},
-
+    { NO,   1,      55, 1,  21, NUMBER,     "Z-range: %-2d",        0,      31,         NULL,           helperPreviewFX },
+    { NO,   1,      55, 2,  22, NUMBER,     "Theta: %-4d",          0,      2047,       NULL,           helperPreviewFX },
+    { NO,   1,      55, 3,  23, NUMBER,     "Speed: %-4d",          -2048,  2047,       NULL,           helperPreviewFX },
+    { NO,   1,      55, 4,  24, CHECKBOX,   "Always",               0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      55, 5,  25, CHECKBOX,   "Bob floor",            0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      55, 6,  26, CHECKBOX,   "Bob ceiling",          0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      55, 7,  27, CHECKBOX,   "Rotate",               0,      1,          NULL,           helperPreviewFX },
+    { NO,   1,      55, 9,  28, NUMBER,     "Damage type: %-1d",    0,      7,          NULL,           helperPreviewFX },
+    
     { NO,   1,      0,  0,  0,  CONTROL_END },
 };
 
@@ -697,8 +703,6 @@ char DIALOG_HANDLER::Edit()
             if ((hFile = gGuiRes.Lookup(kIniEditDialogHints, "INI")) != NULL)
                 pHints = new IniFile((BYTE*)gGuiRes.Load(hFile), hFile->size);
         }
-
-        gfxFillBoxTrans(0, 0, xdim, ydim, clr2std(kColorCyan), kRSTransluc2);
     }
 
 
@@ -719,13 +723,26 @@ char DIALOG_HANDLER::Edit()
 
     while ( 1 )
     {
-        if (upd)
+        if (upd || gForceRedraw)
         {
+            switch(gNoTransluc)
+            {
+                case 0:
+                    gfxFillBoxTrans(0, 0, xdim, ydim, clr2std(kColorCyan), kRSTransluc2);
+                    gNoTransluc = 2;
+                    break;
+                case 1:
+                    gNoTransluc = 0;
+                    break;
+            }
+            
             pHud->DrawIt();
 
             Paint();
             Paint(pCur, true);
             mouse.Draw();
+            
+            gForceRedraw = 0;
         }
 
         mouse.Read();
@@ -734,10 +751,15 @@ char DIALOG_HANDLER::Edit()
         updateClocks();
         showframe();
 
-        upd = (key || mouse.buttons || mouse.dX2 || mouse.dY2);
+        upd = (key || mouse.buttons || mouse.dX2 || mouse.dY2 || gNoTransluc == 0);
         if (!upd)
+        {
+            if (pCur->pHelpFunc)
+                key = pCur->pHelpFunc(pDlg, pCur, key);
+            
             continue;
-
+        }
+        
         if ((mouse.dY2 || mouse.dX2) && !keystatus[KEY_Q])
         {
             // find item to focus with mouse
@@ -780,11 +802,8 @@ char DIALOG_HANDLER::Edit()
             else if (mouse.press & 4)       key = KEY_F10;
         }
         
-        if (key)
-        {
-            if (pCur->pHelpFunc)
-                key = pCur->pHelpFunc(pDlg, pCur, key);
-        }
+        if (pCur->pHelpFunc)
+            key = pCur->pHelpFunc(pDlg, pCur, key);
         
         nVal = pCur->value;
 
@@ -795,6 +814,7 @@ char DIALOG_HANDLER::Edit()
                 BeepOk();
                 // no break
             case KEY_ESC:
+                gNoTransluc = 0;
                 keystatus[key] = 0;
                 sndKillAllSounds();
                 sfxKillAllSounds();
@@ -1195,19 +1215,29 @@ void DIALOG_HANDLER::SetLabel(DIALOG_ITEM* pItem, char *__format, ...)
 
 void DIALOG_HANDLER::SetValue(int nGroup, int nValue)
 {
-    DIALOG_ITEM* pItem = pDlg;
-    while(pItem->tabGroup != nGroup && pItem->type != CONTROL_END)
+    static DIALOG_ITEM* pItem = pDlg;
+    
+    while(pItem->tabGroup != nGroup)
+    {
         pItem++;
-
+        if (pItem->type == CONTROL_END)
+            pItem = pDlg;
+    }
+    
     pItem->value = nValue;
 }
 
 int DIALOG_HANDLER::GetValue(int nGroup)
 {
-    DIALOG_ITEM* pItem = pDlg;
-    while(pItem->tabGroup != nGroup && pItem->type != CONTROL_END)
+    static DIALOG_ITEM* pItem = pDlg;
+    
+    while(pItem->tabGroup != nGroup)
+    {
         pItem++;
-
+        if (pItem->type == CONTROL_END)
+            pItem = pDlg;
+    }
+    
     return pItem->value;
 }
 
@@ -1501,16 +1531,18 @@ void ShowSpriteData(int nSprite, BOOL xFirst, BOOL showDialog)
     gMapedHud.SetMsg(buf);
 }
 
-char sectXPropertiesSet(int nSect, int)
+char sectXPropertiesSet(int nSect, int nVal)
 {
     GetXSector(nSect);
     DIALOG_HANDLER dialog(&gMapedHud, dlgXSector);
-    dlgDialogToXSector(&dialog, nSect);
+    dlgDialogToXSector(&dialog, nSect, nVal);
     return 1;
 }
 
-void EditSectorData(int nSector, BOOL xFirst)
+char EditSectorData(int nSector, BOOL xFirst)
 {
+    char r;
+    
     ShowSectorData(nSector, xFirst);
     if (xFirst)
     {
@@ -1518,43 +1550,74 @@ void EditSectorData(int nSector, BOOL xFirst)
 
         DIALOG_HANDLER dialog(&gMapedHud, dlgXSector);
         dlgXSectorToDialog(&dialog, nSector);
-        if (dialog.Edit())
-            ProcessSectors(sectXPropertiesSet, -1, 0, BMODE | 0x02);
+        if ((r = dialog.Edit()) > 0)
+            ProcessSectors(sectXPropertiesSet, -1, 0, BMODE);
     }
     else
     {
         DIALOG_HANDLER dialog(&gMapedHud, dlgSector);
         dlgSectorToDialog(&dialog, nSector);
-        if (dialog.Edit())
+        if ((r = dialog.Edit()) > 0)
             dlgDialogToSector(&dialog, nSector);
     }
 
     CleanUp();
     vel = svel = angvel = 0;
     ShowSectorData(nSector, TRUE);
+    return r;
 }
 
-char sectFXPropertiesSet(int nSect, int)
+char sectFXPropertiesSet(int nSect, int nVal)
 {
     GetXSector(nSect);
     DIALOG_HANDLER dialog(&gMapedHud, dlgXSectorFX);
-    dlgDialogToXSectorFX(&dialog, nSect);
+    dlgDialogToXSectorFX(&dialog, nSect, nVal);
     return 1;
 }
 
-void EditSectorLighting(int nSector)
+char EditSectorFX(int nSector)
 {
+    int bShowHglt = gScreen2D.prefs.showHighlight; gScreen2D.prefs.showHighlight = 0;
+    int bUndoCam = gMisc.undoCamRestore; gMisc.undoCamRestore = 0;
+    int bShowMap = gScreen2D.prefs.showMap;
+    int bPan = gMisc.pan; gMisc.pan = 1;
+    char r;
+    
+    if (gScreen2D.prefs.showMap == 0)
+        gScreen2D.prefs.showMap = 1;
+    
+    last2DMapState = gScreen2D.prefs.showMap;
+    
+    mapState.Make(0); // restore after editing
+    sectFXPreviewInit();
+    mapState.Make(0); // restore while editing
+
     ShowSectorData(nSector, TRUE);
     GetXSector(nSector);
 
     DIALOG_HANDLER dialog(&gMapedHud, dlgXSectorFX);
     dlgXSectorFXToDialog(&dialog, nSector);
-    if (dialog.Edit())
-        ProcessSectors(sectFXPropertiesSet, -1, 0, BMODE | 0x02);
+    gNoTransluc = 1; // for dialog edit loop
+    
+    if ((r = dialog.Edit()) > 0)
+    {
+        mapState.Load(0);
+        ProcessSectors(sectFXPropertiesSet, -1, 0, BMODE);
+    }
+    else
+        mapState.Load(0);
+    
+    mapState.Remove();
+    
+    gScreen2D.prefs.showHighlight = bShowHglt;
+    gScreen2D.prefs.showMap = bShowMap;
+    gMisc.undoCamRestore = bUndoCam;
+    gMisc.pan = bPan;
     
     CleanUp();
     vel = svel = angvel = 0;
     ShowSectorData(nSector, TRUE);
+    return r;
 }
 
 char wallXPropertiesSet(int nWall, int)
@@ -1565,32 +1628,46 @@ char wallXPropertiesSet(int nWall, int)
     return 1;
 }
 
-void EditWallData(int nWall, BOOL xFirst)
+char EditWallData(int nWall, BOOL xFirst)
 {
-    int c = hgltWallCount();
-    char hglt;
+    int bUndoCam = gMisc.undoCamRestore; gMisc.undoCamRestore = 0;
+    int bPan = gMisc.pan; gMisc.pan = 1;
+    char r;
     
     ShowWallData(nWall, xFirst);
     if (xFirst)
     {
+        mapState.Make(0); // restore after editing
+
         GetXWall(nWall);
 
         DIALOG_HANDLER dialog(&gMapedHud, dlgXWall);
         dlgXWallToDialog(&dialog, nWall);
-        if (dialog.Edit())
-            ProcessWalls(wallXPropertiesSet, 0, false, BMODE | 0x02);
+        if ((r = dialog.Edit()) > 0)
+        {
+            mapState.Load(0);
+            ProcessWalls(wallXPropertiesSet, 0, false, BMODE);
+        }
+        else
+            mapState.Load(0);
+
+        mapState.Remove();
     }
     else
     {
         DIALOG_HANDLER dialog(&gMapedHud, dlgWall);
         dlgWallToDialog(&dialog, nWall);
-        if (dialog.Edit())
+        if ((r = dialog.Edit()) > 0)
             dlgDialogToWall(&dialog, nWall);
     }
 
+    gMisc.undoCamRestore = bUndoCam;
+    gMisc.pan = bPan;
+        
     CleanUp();
     vel = svel = angvel = 0;
     ShowWallData(nWall, TRUE);
+    return r;
 }
 
 char sprXPropertiesSet(spritetype* pSpr, int)
@@ -1601,8 +1678,10 @@ char sprXPropertiesSet(spritetype* pSpr, int)
     return 1;
 }
 
-void EditSpriteData(int nSprite, BOOL xFirst)
+char EditSpriteData(int nSprite, BOOL xFirst)
 {
+    char r;
+    
     ShowSpriteData(nSprite, xFirst);
     if (xFirst)
     {
@@ -1610,14 +1689,14 @@ void EditSpriteData(int nSprite, BOOL xFirst)
 
         DIALOG_HANDLER dialog(&gMapedHud, dlgXSprite);
         dlgXSpriteToDialog(&dialog, nSprite);
-        if (dialog.Edit())
-            ProcessSprites(sprXPropertiesSet, 0, BMODE | 0x02);
+        if ((r = dialog.Edit()) > 0)
+            ProcessSprites(sprXPropertiesSet, 0, BMODE);
     }
     else
     {
         DIALOG_HANDLER dialog(&gMapedHud, dlgSprite);
         dlgSpriteToDialog(&dialog, nSprite);
-        if (dialog.Edit())
+        if ((r = dialog.Edit()) > 0)
             dlgDialogToSprite(&dialog, nSprite);
     }
 
@@ -1625,6 +1704,7 @@ void EditSpriteData(int nSprite, BOOL xFirst)
     AutoAdjustSprites();
     vel = svel = angvel = 0;
     ShowSpriteData(nSprite, xFirst);
+    return r;
 }
 
 char helperSetPanAngle(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key)
@@ -1656,8 +1736,7 @@ char helperDoSectorFXDialog(DIALOG_ITEM*, DIALOG_ITEM*, BYTE key)
 {
     if (key == KEY_SPACE || key == KEY_ENTER)
     {
-        DIALOG_HANDLER dialog(&gMapedHud, dlgXSectorFX);
-        if (!dialog.Edit())
+        if (!EditSectorFX(searchsector))
             return 0; // back one level
     }
     
@@ -1961,10 +2040,13 @@ char helperPickIniMessage(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key)
 
 static char helperFindNextSide(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key)
 {
-    char setNextSect = (control->tabGroup == 6);
+    const int strsiz = 48;
+    
+    NAMED_TYPE *pPair; char* pStr;
+    VOIDLIST names(sizeof(*pPair)), string(strsiz);
     int nWall, nSect, i, s, e;
     DIALOG_ITEM* p;
-    
+
     if ((key == KEY_F10 || key == KEY_SPACE) && (p = FindItem(dialog, 3)) != NULL)
     {
         nWall = lastwall(p->value); // get wall index from point2
@@ -1981,29 +2063,44 @@ static char helperFindNextSide(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE k
             {
                 if (isNextWallOf(nWall, s))
                 {
-                    if (setNextSect)
-                    {
-                        control->value = i;
-                        if ((p = FindItem(dialog, 5)) != NULL)
-                            p->value = s; // auto set nextwall
-                    }
-                    else
-                    {
-                        control->value = s;
-                        if ((p = FindItem(dialog, 6)) != NULL)
-                            p->value = i; // auto set nextsector
-                    }
+                    pStr = (char*)string.Add();
+                    sprintf(pStr, "Sector #%d with wall #%d", i, s);
                     
-                    BeepOk();
-                    return key;
+                    pPair = (NAMED_TYPE*)names.Add();
+                    pPair->id = s;
                 }
                 
                 s++;
             }
         }
         
+        if ((i = names.Length()) > 0)
+        {
+            pPair = (NAMED_TYPE*)names.First();
+            
+            if (i > 1)
+            {
+                for (pStr = (char*)string.First(); *pStr != '\0'; pStr+=strsiz, pPair++)
+                    pPair->name = pStr; // update string pointers
+                
+                if ((i = showButtons((NAMED_TYPE*)names.First(), i, "Next sector / wall pair")) == mrCancel)
+                    return key;
+                
+                i -= mrUser;
+                for (pPair = (NAMED_TYPE*)names.First(); pPair->id != i; pPair++);
+            }
+            
+            if ((p = FindItem(dialog, 6)) != NULL)
+                p->value = wallGetSect(pPair->id); // auto set nextsector
+            
+            if ((p = FindItem(dialog, 5)) != NULL)
+                p->value = pPair->id; // auto set nextwall
+            
+            return key;
+        }
+        
         BeepFail();
-        Alert("Next %s not found for wall %d!", (setNextSect) ? "sector" : "wall", nWall);
+        Alert("Next side not found for wall %d!", nWall);
     }
 
     return key;
@@ -2029,6 +2126,166 @@ static char helperPickCustomDude(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE
         }
     }
 
+    return key;
+}
+
+static void sectFXPreviewInit(void)
+{
+    trBasePointInit();
+    sndInit(); sfxInit();
+    gPostCount = 0;
+    
+    for (int i = 0; i < numsectors; i++)
+    {
+        for (int j = headspritesect[i]; j >= 0; j = nextspritesect[j])
+        {
+            spritetype* pSpr = &sprite[j];
+            
+            if (IsDudeSprite(pSpr))
+            {
+                int zt, zb;
+                GetSpriteExtents(pSpr, &zt, &zb);
+                if (zb >= getflorzofslope(pSpr->sectnum, pSpr->x, pSpr->y))
+                    pSpr->flags |= (kPhysGravity|kPhysMove|kPhysFalling);
+            }
+            else if (IsThingSprite(pSpr))
+            {
+                int nType = pSpr->type - kThingBase;
+                pSpr->flags = thingInfo[nType].flags;
+                if (pSpr->flags & kPhysGravity)
+                    pSpr->flags |= kPhysFalling;
+            }
+        }
+    }
+}
+
+char sectFXThetaSet(int nSect, int nVal)
+{
+    if (sector[nSect].extra > 0)
+        xsector[sector[nSect].extra].bobTheta = nVal;
+    
+    return 1;
+}
+
+static char helperPreviewFX(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE key)
+{
+    static int time = 0;
+    
+    char c = clr2std(BLINKTIME(32) ? kColorWhite : kColorLightGray);
+    char isWall = (dialog == dlgXWall);
+    char in3D = (ED23 || ED3D);
+    char in2D = (ED23 || ED2D);
+    
+    if (in2D)
+    {
+        if (isWall && !in3D)
+            return key;
+        
+        switch(control->tabGroup)
+        {
+            case 5:  case 11:
+            case 14: case 25:
+                gScreen2D.prefs.showMap = 1;
+                break;
+            case 6:  case 10:
+            case 15: case 26:
+                gScreen2D.prefs.showMap = 2;
+                break;
+            default:
+                gScreen2D.prefs.showMap = last2DMapState;
+                break;
+        }
+    }
+    
+    if (in3D && keystatus[KEY_Q])
+        processMouseLook3D(), key = 0;
+    
+    // for dialog edit loop
+    gNoTransluc = gForceRedraw = 1;
+    
+    switch(key)
+    {
+        case 0:
+        case KEY_RIGHT:     case KEY_LEFT:
+        case KEY_LCTRL:     case KEY_RCTRL:
+        case KEY_LALT:      case KEY_RALT:
+        case KEY_LSHIFT:    case KEY_RSHIFT:
+            break;
+        case KEY_F11:
+            if (in2D)
+            {
+                gScreen2D.prefs.showMap = (gScreen2D.prefs.showMap == 1) ? 2 : 1;
+                last2DMapState = gScreen2D.prefs.showMap;
+                mapState.Load(1);
+            }
+            break;
+        default:
+            if (isWall)
+            {
+                if (irngok(control->tabGroup, 7, 9))
+                   mapState.Load(0);
+            }
+            else
+            {
+                if (control->tabGroup == 13 || control->tabGroup == 19)
+                {
+                    key = helperSetPanAngle(dialog, control, key);
+                    break;
+                }
+                
+                if (control->tabGroup == 22)
+                    ProcessSectors(sectFXThetaSet, -1, control->value, BMODE);
+                
+                if (irngok(control->tabGroup, 12, 27))
+                    mapState.Load(1);
+            }
+            break;
+    }
+
+    if (totalclock >= time + 4)
+    {
+        if (isWall)
+        {
+            ProcessWalls(wallXPropertiesSet, 0, false, BMODE);
+            InitSectorFX();
+        }
+        else
+        {
+            UndoSectorLighting();
+            ProcessSectors(sectFXPropertiesSet, -1, 0x01, BMODE);
+            InitSectorFX();
+            
+            trProcessBusy();
+            actProcessSprites();
+            actPostProcess();
+        }
+        
+        if (in2D)
+        {
+            gScreen2D.ScreenClear();
+            gScreen2D.ScreenDraw();
+            
+            if (!in3D)
+            {
+                DoSectorLighting();
+                DoSectorPanning();
+            }
+        }
+        
+        if (in3D)
+        {
+            BackupHover();
+            processDrawRooms();
+            RestoreHover();
+        }
+        
+        time = totalclock;
+    }
+    
+    Rect r(windowx1, windowy1, windowx2, windowy2); r.scale(-4, -4);
+    gfxDrawTextRect(&r, ALG_TOP|ALG_RIGHT, c, "FX PREVIEW", pFont);
+    gMapedHud.DrawLogo();
+   
     return key;
 }
 
@@ -2121,7 +2378,7 @@ static char helperXSectorSetData(DIALOG_ITEM* dialog, DIALOG_ITEM *control, BYTE
     return key;
 }
 
-void dlgXWallToDialog(DIALOG_HANDLER* pHandle, int nWall)
+void dlgXWallToDialog(DIALOG_HANDLER* pHandle, int nWall, char flags)
 {
     int nXWall = wall[nWall].extra;
     dassert(nXWall > 0 && nXWall < kMaxXWalls);
@@ -2158,7 +2415,7 @@ void dlgXWallToDialog(DIALOG_HANDLER* pHandle, int nWall)
 
 }
 
-void dlgDialogToXWall(DIALOG_HANDLER* pHandle, int nWall)
+void dlgDialogToXWall(DIALOG_HANDLER* pHandle, int nWall, char flags)
 {
     int nXWall = wall[nWall].extra;
     dassert(nXWall > 0 && nXWall < kMaxXWalls);
@@ -2196,7 +2453,7 @@ void dlgDialogToXWall(DIALOG_HANDLER* pHandle, int nWall)
     pXWall->data                = pHandle->GetValue(kWallData);
 }
 
-void dlgWallToDialog(DIALOG_HANDLER* pHandle, int nWall)
+void dlgWallToDialog(DIALOG_HANDLER* pHandle, int nWall, char flags)
 {
     dassert(nWall >= 0 && nWall < kMaxWalls);
     walltype* pWall = &wall[nWall]; sectortype* pSect = NULL;
@@ -2243,7 +2500,7 @@ void dlgWallToDialog(DIALOG_HANDLER* pHandle, int nWall)
 
 }
 
-void dlgDialogToWall(DIALOG_HANDLER* pHandle, int nWall)
+void dlgDialogToWall(DIALOG_HANDLER* pHandle, int nWall, char flags)
 {
     dassert(nWall >= 0 && nWall < kMaxWalls);
     walltype* pWall = &wall[nWall];
@@ -2270,7 +2527,7 @@ void dlgDialogToWall(DIALOG_HANDLER* pHandle, int nWall)
     pWall->cstat        = pHandle->GetValue(18);
 }
 
-void dlgSectorToDialog(DIALOG_HANDLER* pHandle, int nSector)
+void dlgSectorToDialog(DIALOG_HANDLER* pHandle, int nSector, char flags)
 {
     dassert(nSector >= 0 && nSector < kMaxSectors);
     sectortype* pSect =& sector[nSector];
@@ -2310,7 +2567,7 @@ void dlgSectorToDialog(DIALOG_HANDLER* pHandle, int nSector)
     pHandle->SetValue(24, pSect->floorstat);
 }
 
-void dlgDialogToSector(DIALOG_HANDLER* pHandle, int nSector)
+void dlgDialogToSector(DIALOG_HANDLER* pHandle, int nSector, char flags)
 {
     dassert(nSector >= 0 && nSector < kMaxSectors);
 
@@ -2353,7 +2610,7 @@ void dlgDialogToSector(DIALOG_HANDLER* pHandle, int nSector)
 }
 
 
-void dlgSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite)
+void dlgSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite, char flags)
 {
     dassert(nSprite >= 0 && nSprite < kMaxSprites);
     spritetype* pSpr = &sprite[nSprite];
@@ -2387,7 +2644,7 @@ void dlgSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite)
 }
 
 
-void dlgXSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite)
+void dlgXSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite, char flags)
 {
     int nXSprite = sprite[nSprite].extra;
     dassert(nXSprite > 0 && nXSprite < kMaxXSprites);
@@ -2458,7 +2715,7 @@ void dlgXSpriteToDialog(DIALOG_HANDLER* pHandle, int nSprite)
     pHandle->SetValue(49, pXSprite->dropItem);
 }
 
-void dlgDialogToXSprite(DIALOG_HANDLER* pHandle, int nSprite)
+void dlgDialogToXSprite(DIALOG_HANDLER* pHandle, int nSprite, char flags)
 {
     int val, nXSprite = sprite[nSprite].extra;
     dassert(nXSprite > 0 && nXSprite < kMaxXSprites);
@@ -2539,7 +2796,7 @@ void dlgDialogToXSprite(DIALOG_HANDLER* pHandle, int nSprite)
                 gModernMap = 1;
 }
 
-void dlgDialogToSprite(DIALOG_HANDLER* pHandle, int nSprite)
+void dlgDialogToSprite(DIALOG_HANDLER* pHandle, int nSprite, char flags)
 {
     int i;
     dassert(nSprite >= 0 && nSprite < kMaxSprites);
@@ -2579,7 +2836,7 @@ void dlgDialogToSprite(DIALOG_HANDLER* pHandle, int nSprite)
     spriteSetSlope(nSprite, i);
 }
 
-void dlgXSectorToDialog(DIALOG_HANDLER* pHandle, int nSector)
+void dlgXSectorToDialog(DIALOG_HANDLER* pHandle, int nSector, char flags)
 {
     int nXSector = sector[nSector].extra;
     int i, j;
@@ -2650,7 +2907,7 @@ void dlgXSectorToDialog(DIALOG_HANDLER* pHandle, int nSector)
 }
 
 
-void dlgDialogToXSector(DIALOG_HANDLER* pHandle, int nSector)
+void dlgDialogToXSector(DIALOG_HANDLER* pHandle, int nSector, char flags)
 {
     int nXSector = sector[nSector].extra;
     dassert(nXSector > 0 && nXSector < kMaxXSectors);
@@ -2761,7 +3018,7 @@ void dlgDialogToXSector(DIALOG_HANDLER* pHandle, int nSector)
     dlgDialogToXSectorFX(&dialog, nSector);
 }
 
-void dlgXSectorFXToDialog(DIALOG_HANDLER* pHandle, int nSector)
+void dlgXSectorFXToDialog(DIALOG_HANDLER* pHandle, int nSector, char flags)
 {
     int nXSector = sector[nSector].extra;
     dassert(nXSector > 0 && nXSector < kMaxXSectors);
@@ -2801,7 +3058,7 @@ void dlgXSectorFXToDialog(DIALOG_HANDLER* pHandle, int nSector)
     pHandle->SetValue(28, pXSector->damageType);
 }
 
-void dlgDialogToXSectorFX(DIALOG_HANDLER* pHandle, int nSector)
+void dlgDialogToXSectorFX(DIALOG_HANDLER* pHandle, int nSector, char flags)
 {
     int nXSector = sector[nSector].extra;
     dassert(nXSector > 0 && nXSector < kMaxXSectors);
@@ -2832,7 +3089,10 @@ void dlgDialogToXSectorFX(DIALOG_HANDLER* pHandle, int nSector)
     pXSector->windAlways        = pHandle->GetValue(20);
 
     pXSector->bobZRange         = pHandle->GetValue(21);
-    pXSector->bobTheta          = pHandle->GetValue(22);
+    
+    if ((flags & 0x01) == 0)
+        pXSector->bobTheta = pHandle->GetValue(22);
+    
     pXSector->bobSpeed          = pHandle->GetValue(23);
     pXSector->bobAlways         = pHandle->GetValue(24);
     pXSector->bobFloor          = pHandle->GetValue(25);
@@ -2881,7 +3141,7 @@ int dlgCopyObjectSettings(DIALOG_ITEM* pDialog, int nType, int nSrc, int nDst, c
     // object
 
     hSrc = new DIALOG_HANDLER(&gMapedHud, (DIALOG_ITEM*)pDlg);
-    pEntry->objectToDialog(hSrc, nSrc);
+    pEntry->objectToDialog(hSrc, nSrc, 0x00);
     hSrc->Paint(); // this forces format of readyLabel which is what we need
 
     // backup the source so we can use values later
@@ -2962,7 +3222,7 @@ int dlgCopyObjectSettings(DIALOG_ITEM* pDialog, int nType, int nSrc, int nDst, c
 
             memcpy(pDst, pCpy, nSiz);
             hDst = new DIALOG_HANDLER(&gMapedHud, pDst);
-            pEntry->objectToDialog(hDst, pObj->index);
+            pEntry->objectToDialog(hDst, pObj->index, 0x00);
 
             et = pDlg, ed = pDst, es = pCpy;
             while(et->type != CONTROL_END)
@@ -2974,7 +3234,7 @@ int dlgCopyObjectSettings(DIALOG_ITEM* pDialog, int nType, int nSrc, int nDst, c
                 et++, ed++, es++;
             }
 
-            pEntry->dialogToObject(hDst, pObj->index);
+            pEntry->dialogToObject(hDst, pObj->index, 0x00);
             delete(hDst);
             n++;
         }

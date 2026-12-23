@@ -27,7 +27,7 @@
 #include "xmp2dscr.h"
 
 extern NAMED_TYPE gDoorWizardErrors[];
-
+extern char* gZDoorTypeNames[];
 char dlgDoorWizard();
 
 class DOOR_ROTATE
@@ -131,6 +131,53 @@ class DOOR_SLIDEMARKED
         //-------------------------------------------
         DOOR_SLIDEMARKED(int nType, int nPad)   { Start(nType, nPad); }
         ~DOOR_SLIDEMARKED()                     { Stop(); }
+
+};
+
+
+class DOOR_ZMOTION
+{
+    public:
+        //-------------------------------------------
+        signed   int status             : 32;
+        //-------------------------------------------
+        struct
+        {
+            unsigned int type           : 2;
+            unsigned int twoSides       : 1;
+            unsigned int reverse        : 1;
+            unsigned int trPush         : 1;
+        }
+        prefs;
+        //-------------------------------------------
+        struct
+        {
+            POINT2D point[4];
+            unsigned int numpoints      : 8;
+            unsigned int canDraw        : 1;
+            unsigned int center         : 1;
+            unsigned int width          : 32;
+            unsigned int height         : 32;
+            signed   int padding        : 32;
+            signed   int sector         : 16;
+        }
+        info;
+        //-------------------------------------------
+        void Start(int nType, int nPad);
+        void Stop();
+        char Setup(int nWall, int nWidth, int x, int y);
+        void SetupSector(int nSect);
+        void SetPadding(int nPad);
+        void Draw(SCREEN2D* pScr);
+        void Insert();
+        //-------------------------------------------
+        inline int StatusGet()                  { return status; }
+        inline void StatusClear()               { status = 0;    }
+        //-------------------------------------------
+        DOOR_ZMOTION(int nType, int nPad)       { Start(nType, nPad); }
+        ~DOOR_ZMOTION()                         { Stop(); }
+    protected:
+        int SetupPrivate(int nWall, int nWidth, int x, int y);
 
 };
 #endif

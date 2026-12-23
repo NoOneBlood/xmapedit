@@ -38,6 +38,8 @@
 #include "hglt.h"
 #include "maproc_callback.h"
 
+typedef int (*INSIDEFUNC)(int x, int y, short nSect);
+
 enum
 {
 kSectToolShape          = 0 ,
@@ -58,6 +60,15 @@ ILOOP_DIR_ASIS      = 0x03,
 ILOOP_NO_SET_FW     = 0x10,
 ILOOP_NO_FIX_REP    = 0x20,
 ILOOP_NO_FLIP       = 0x40,
+};
+
+enum
+{
+TRANSF_LOOP       = 0x01,
+TRANSF_SPR        = 0x02,
+TRANSF_TEST       = 0x04,
+TRANSF_INS_SRC    = 0x08,
+TRANSF_INS_DST    = 0x10,
 };
 
 enum
@@ -187,6 +198,7 @@ void getSectorWalls(int nSect, int* s, int *e);
 void sectGetEdgeZ(int nSector, int* fz, int* cz);
 void sectRotate(int nSect, int cx, int cy, int nAng, int flags);
 void sectFlip(int nSect, int cx, int cy, int flags, int);
+void sectSetupZOffset(int nSect, sectortype* pOParent, sectortype* pNParent, int flags);
 int sectSplit(int nSect, int nWallA, int nWallB, POINT2D* points, int nPoints);
 int sectSplit(int nSect, POINT2D* points, int nPoints);
 int intersectSplit(ISPLITPARAM* pParam);
@@ -202,8 +214,9 @@ void sectAttach(int nSect);
 char sectAutoAlignSlope(int nSect, char which = 0x03);
 int sectCountParts(int nSect);
 void sectLoopMain(int nSect, int* s, int* e);
-int sectContentsTransfer(int nSectA, int nSectB, char flags = 0xFF);
-#define sectLoopTransfer(a, b) sectContentsTransfer(a, b, 0x01)
+int inside_SLOW(int x, int y, short nSect);
+int sectContentsTransfer(int nSectA, int nSectB, INSIDEFUNC pFunc, char flags);
+int ChangeWallLoopSect(int nWall, char relHeight);
 
 void wallDetach(int nWall);
 void wallAttach(int nWall, int nNextS, int nNextW);
@@ -215,6 +228,7 @@ int wallGetSect(int nWall);
 void wallRotateTile(int nWall, char enable);
 
 void sprGetZOffsets(short idx, int* zto, int* zbo);
+int sprCloneEx(spritetype* pSpr, int);
 
 int getSectorHeight(int nSector);
 void setFirstWall(int nSect, int nWall);
@@ -247,8 +261,6 @@ int findSplitWall(int nSect, int nWall, int x3, int y3, int x4, int y4);
 int findNextWall(int nWall);
 char isNextWallOf(int nSrc, int nDest);
 
-char insideLoop(int x, int y, int nStartWall);
-
 int insertPoint(int nWall, int x, int y);
 void deletePoint(int nWall);
 
@@ -269,6 +281,7 @@ int collectWallsOfNode(IDLIST* pList, int nWall, char flags = 0x00);
 char collectOuterWalls(int nWall, IDLIST* pLoop);
 int isClockDir(POINT2D* p, int c);
 int isClockDir(walltype* p, int c, char dragit = 1);
+char isClockDir(int nWall);
 void flipPoints(POINT2D* p, int c);
 void rotatePoints(POINT2D* point, int numpoints, int s);
 int nextSpriteAt(int x, int y, int nSpr, char dir = 1);

@@ -231,9 +231,9 @@ char* gCommandNames[256] =
 char* gBatchModeNames[] =
 {
     "OFF",                  // 0x00
-    "AUTO",                 // 0x01
+    "ALWAYS",               // 0x01
     "*",                    // 0x02
-    "ASK",                  // 0x03
+    "CONFIRM",              // 0x03
 };
 
 NAMED_TYPE gModernCommandNames[] =
@@ -3802,7 +3802,11 @@ int boardSnapshotMake(BYTE** pData, int* crcSiz)
         }
         
         Io.write(pSect, sizeof(sectortype));
-        inhglt = hgltCheck(OBJ_FLOOR, i) >= 0;
+        
+        inhglt = 0;
+        if (hgltCheck(OBJ_FLOOR, i) >= 0)       inhglt |= 0x01;
+        if (gListGrd.Exists(OBJ_FLOOR, i))      inhglt |= 0x02;
+        if (gListGrd.Exists(OBJ_CEILING, i))    inhglt |= 0x04;
         Io.write(&inhglt, sizeof(inhglt));
         
         if (pSect->alignto)
@@ -3889,7 +3893,10 @@ int boardSnapshotMake(BYTE** pData, int* crcSiz)
         }
         
         Io.write(pWall, sizeof(walltype));
-        inhglt = hgltCheck(OBJ_WALL, i) >= 0;
+        
+        inhglt = 0;
+        if (hgltCheck(OBJ_WALL, i) >= 0)    inhglt |= 0x01;
+        if (gListGrd.Exists(OBJ_WALL, i))   inhglt |= 0x02;
         Io.write(&inhglt, sizeof(inhglt));
         
         if (pXWall)
@@ -4005,8 +4012,9 @@ int boardSnapshotLoad(BYTE* pData, int nLen, char isRedo)
         Io.read(pSect, sizeof(sectortype));
         Io.read(&inhglt, sizeof(inhglt));
         
-        if (inhglt)
-            hgltAdd(OBJ_FLOOR, i);
+        if (inhglt & 0x01)  hgltAdd(OBJ_FLOOR, i);
+        if (inhglt & 0x02)  gListGrd.Add(OBJ_FLOOR, i);
+        if (inhglt & 0x04)  gListGrd.Add(OBJ_CEILING, i);
         
         if (pSect->extra > 0)
         {
@@ -4056,9 +4064,9 @@ int boardSnapshotLoad(BYTE* pData, int nLen, char isRedo)
         Io.read(pWall, sizeof(walltype));
         Io.read(&inhglt, sizeof(inhglt));
         
-        if (inhglt)
-            hgltAdd(OBJ_WALL, i);
-
+        if (inhglt & 0x01)  hgltAdd(OBJ_WALL, i);
+        if (inhglt & 0x02)  gListGrd.Add(OBJ_WALL, i);
+        
         if (pWall->extra > 0)
         {
             k = pWall->extra;

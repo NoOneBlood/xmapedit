@@ -56,6 +56,7 @@ char sprPicnumSet(spritetype* pSpr, int nVal);
 char sprStateSet(spritetype* pSpr, int nVal);
 char sprFlipSet(spritetype* pSpr, int nVal);
 char sprFixSector(spritetype* pSpr, int flags = 0);
+char sprFixSector2(spritetype* pSpr, int nSect);
 char sprDelete(spritetype* pSpr, int dummy = 0);
 char sprPalSet(spritetype* pSpr, int value);
 char sprShadeSet(spritetype* pSpr, int value);
@@ -149,4 +150,12 @@ char sectStateSet(int nSect, int nVal);
 char sectShowOrSetupZMotion(int nSect, int nVal);
 char sectClone(int nSect, int);
 
+////////////////////////////////////////////////////
+/***********************************************/
+/** OTHER FUNCTIONS                           **/
+/***********************************************/
+//////////////////
+
+char pointDelete(int nWall, int);
+char loopClone(int nWall, int);
 #endif

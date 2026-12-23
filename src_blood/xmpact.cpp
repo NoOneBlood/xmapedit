@@ -1075,7 +1075,7 @@ void actProcessSprites() {
             MoveDude(pDude);
 
 
-        if (CheckProximity(pDude, posx, posy, posz, cursectnum, 220))
+        if (gPreviewMode && CheckProximity(pDude, posx, posy, posz, cursectnum, 220))
         {
             switch (pDude->type)
             {

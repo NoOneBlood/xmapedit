@@ -417,14 +417,106 @@ void sectFlip(int nSect, int cx, int cy, int flags, int)
     }
 }
 
+void sectSetupZOffset(int nSect, sectortype* pOParent, sectortype* pNParent, int flags)
+{
+    sectortype* pSect    = &sector[nSect];
+    XSECTOR* pXSect      = GetXSect(pSect);
+
+    int nFOffs = 0, nCOffs = 0;
+    int z1, z2, z3, i;
+
+    if (flags & 0x01)
+    {
+        z1  = pOParent->floorz;
+        z2  = pNParent->floorz;
+        z3  = pSect->floorz;
+
+        nFOffs = (z3-z2) + (z1-z3);
+        if (z2 < 0)
+        {
+            nFOffs = (z2 > z1) ? klabs(nFOffs) : -nFOffs;
+        }
+        else
+        {
+            nFOffs = (z2 < z1) ? -nFOffs : klabs(nFOffs);
+        }
+
+        if (pXSect)
+        {
+            pXSect->offFloorZ += nFOffs;
+            pXSect->onFloorZ += nFOffs;
+        }
+
+        pSect->floorz += nFOffs;
+        if (pSect->floorz < pNParent->ceilingz)
+            pSect->ceilingz -= (pNParent->ceilingz - pSect->floorz);
+
+        // offset relative to floor
+        for (i = headspritesect[nSect]; i >= 0; i = nextspritesect[i])
+        {
+            spritetype* pSpr = &sprite[i];
+            pSpr->z += nFOffs;
+        }
+
+    }
+    else if (flags & 0x04)
+    {
+        pSect->floorz           = pNParent->floorz;
+        pSect->floorslope       = pNParent->floorslope;
+        pSect->floorpicnum      = pNParent->floorpicnum;
+        pSect->floorshade       = pNParent->floorshade;
+        pSect->floorstat        = pNParent->floorstat;
+        pSect->floorpal         = pNParent->floorpal;
+
+        pSect->floorxpanning    = pNParent->floorxpanning;
+        pSect->floorypanning    = pNParent->floorypanning;
+    }
+
+    if (flags & 0x02)
+    {
+        z1 = pOParent->ceilingz;
+        z2 = pNParent->ceilingz;
+        z3 = pSect->ceilingz;
+
+        nCOffs = (z3-z2) + (z1-z3);
+        if (z2 < 0)
+        {
+            nCOffs = (z2 > z1) ? klabs(nCOffs) : -nCOffs;
+        }
+        else
+        {
+            nCOffs = (z2 < z1) ? -nCOffs : klabs(nCOffs);
+        }
+
+        if (pXSect)
+        {
+            pXSect->offCeilZ += nCOffs;
+            pXSect->onCeilZ += nCOffs;
+        }
+
+        pSect->ceilingz += nCOffs;
+        if (pSect->ceilingz > pNParent->floorz)
+            pSect->floorz -= (pNParent->floorz - pSect->ceilingz);
+    }
+    else if (flags & 0x08)
+    {
+        pSect->ceilingz         = pNParent->ceilingz;
+        pSect->ceilingslope     = pNParent->ceilingslope;
+        pSect->ceilingpicnum    = pNParent->ceilingpicnum;
+        pSect->ceilingshade     = pNParent->ceilingshade;
+        pSect->ceilingstat      = pNParent->ceilingstat;
+        pSect->ceilingpal       = pNParent->ceilingpal;
+
+        pSect->ceilingxpanning  = pNParent->ceilingxpanning;
+        pSect->ceilingypanning  = pNParent->ceilingypanning;
+    }
+}
+
 int sectSplit(int nSectA, int nWallA, int nWallB, POINT2D* p, int c)
 {
     #define OLD_LOOP_POS    0x7ffffff
     #define ILOOP_FLAGS     ILOOP_DIR_FW|ILOOP_NO_FLIP
-    
-    //Alert("%d / %d", nWallA, nWallB);
-    //return sectSplitOLD(nSectA, nWallA, nWallB, p, c);
-    
+
     int nSectB = -1, lA = 0, lB, s, e, n;
     walltype *pA, *pB, *w, wmodel;
     VOIDLIST wl(sizeof(wmodel));
@@ -480,7 +572,7 @@ int sectSplit(int nSectA, int nWallA, int nWallB, POINT2D* p, int c)
         n = insertLoopEx(-1, pA, lA, ILOOP_FLAGS, &sector[nSectA]);
         
         if ((nSectB = sectorofwall(n)) >= 0)
-            sectContentsTransfer(nSectA, nSectB);
+            sectContentsTransfer(nSectA, nSectB, ED32_Inside, TRANSF_LOOP|TRANSF_SPR);
         
         insertLoopEx(nSectA, pB, lB, ILOOP_FLAGS, &sector[nSectA]);
     }
@@ -1106,6 +1198,30 @@ void sprGetZOffsets(short idx, int* zto, int* zbo)
     if (zbo) *zbo = (zb > fz) ? klabs(zb - fz) : -(fz - zb); // neg is above floor
 }
 
+int sprCloneEx(spritetype* pSpr, int)
+{
+    int i;
+    if ((i = InsertSprite(pSpr->sectnum, pSpr->statnum)) >= 0)
+    {
+        short sect = sprite[i].sectnum;
+        memcpy(&sprite[i], pSpr, sizeof(spritetype));
+        sprite[i].sectnum = sect;
+        sprite[i].index = (short)i;
+
+        ChangeSpriteSect((short)i, sect);
+
+        if (sprInHglt(pSpr->index))
+        {
+            hgltRemove(OBJ_SPRITE, pSpr->index);
+            hgltAdd(OBJ_SPRITE, sprite[i].index);
+        }
+        
+        return i;
+    }
+    
+    return -1;
+}
+
 char pointOnLine(int x, int y, int x1, int y1, int x2, int y2, int d)
 {
     if (x == x1 && y == y1) return 1;
@@ -1320,6 +1436,43 @@ int findNextWall(int nWall)
     return -1;
 }
 
+void movewalls2(int start, int offs)
+{
+	int i, j;
+
+	if (offs < 0)  //Delete
+	{
+		for(i=start;i<numwalls+offs;i++)
+			Bmemcpy(&wall[i],&wall[i-offs],sizeof(walltype));
+	}
+	else if (offs > 0)  //Insert
+	{
+		for(i=numwalls+offs-1;i>=start+offs;i--)
+			Bmemcpy(&wall[i],&wall[i-offs],sizeof(walltype));
+	}
+    
+    
+	numwalls += offs;
+	for(i=0;i<numwalls;i++)
+	{
+		if (wall[i].nextwall >= start) wall[i].nextwall += offs;
+		if (wall[i].point2 >= start) wall[i].point2 += offs;
+	}
+    
+        
+    i = highlightcnt;
+    while(--i >= 0)
+    {
+        j = highlight[i];
+        if ((j & 0xC000) != 0 || j < start)
+            continue;
+
+        ClearBitString(hgltwall, j);
+        highlight[i] += offs;
+        SetBitString(hgltwall, highlight[i]);
+    }
+}
+
 void insertPoint_OneSide(int nWall, int x, int y)
 {
     int nSect;
@@ -1330,7 +1483,7 @@ void insertPoint_OneSide(int nWall, int x, int y)
     for(i=nSect+1;i<numsectors;i++)
         sector[i].wallptr++;
 
-    movewalls(nWall+1, 1);
+    movewalls2(nWall+1, 1);
     memcpy(&wall[nWall+1], &wall[nWall], sizeof(walltype));
     wall[nWall].point2 = nWall+1;
     wall[nWall+1].x = x;
@@ -1387,6 +1540,9 @@ void deletePoint(int nWall)
     int nSect, i;
     if ((nSect = sectorofwall(nWall)) >= 0)
     {
+        if (wallInHglt(nWall))
+            hgltRemove(OBJ_WALL, nWall);
+        
         if (sector[nSect].wallnum <= 2)
         {
             sectDelete(nSect);
@@ -1401,7 +1557,7 @@ void deletePoint(int nWall)
         if (wall[nWall].nextwall >= 0)
             wallDetach(wall[nWall].nextwall);
 
-        movewalls(nWall, -1);
+        movewalls2(nWall, -1);
     }
 }
 
@@ -1554,38 +1710,6 @@ void wallRotateTile(int nWall, char enable)
         pWall->picnum = gRotTile[nTile];
         return;
     }
-}
-
-char insideLoop(int x, int y, int nStartWall)
-{
-    int x1, y1, x2, y2;
-    int i = nStartWall;
-    int c;
-
-    c = clockdir(i);
-    do
-    {
-        getWallCoords(i, &x1, &y1, &x2, &y2);
-
-        if (x1 >= x || x2 >= x)
-        {
-            if (y1 > y2)
-            {
-                swapValues(&x1, &x2);
-                swapValues(&y1, &y2);
-            }
-
-            if (y1 <= y && y2 > y)
-            {
-                if (x1*(y-y2)+x2*(y1-y) <= x*(y1-y2))
-                    c ^= 1;
-            }
-        }
-
-        i = wall[i].point2;
-    }
-    while(i != nStartWall);
-    return c;
 }
 
 int getSectorHeight(int nSector)
@@ -2021,10 +2145,9 @@ void sectLoopMain(int nSect, int* s, int* e)
 
     while(ts <= te)
     {
-        if (wall[ts].x <= x && wall[ts].y <= y)
+        if (wall[ts].x <= x)
         {
             x = wall[ts].x;
-            y = wall[ts].y;
             i = ts;
         }
 
@@ -2034,37 +2157,114 @@ void sectLoopMain(int nSect, int* s, int* e)
     loopGetWalls(i, s, e);
 }
 
-int sectContentsTransfer(int nSectA, int nSectB, char flags)
+int inside_SLOW(int x, int y, short nSect)
 {
-    typedef int (*INSIDEFUNC)(int x, int y, short nSect);
-    INSIDEFUNC pInside = (flags & 0x08) ? ED32_Inside : inside;
-    int s, e, ls, le, done = 0;
+    int ls, le, ls2, le2;
+    int i, j, s, e;
     
-    if (nSectA == nSectB)
-        return 0;
+    getSectorWalls(nSect, &s, &e);
     
-    if (flags & 0x01)
+    i = s;
+    while(i <= e)
     {
-        getSectorWalls(nSectA, &s, &e);
-        while(e >= s)
+        loopGetWalls(i, &ls, &le);
+        if (clockdir(ls) == 0 && loopInside(x, y, ls))
         {
-            loopGetWalls(e, &ls, &le);
-            if (clockdir(ls) == 1)
+            j = s;
+            while(j <= e)
             {
-                while (le >= ls && pInside(wall[le].x, wall[le].y, nSectB)) le--;
-                if (le < ls && loopTransfer(ls, nSectB) >= 0)
-                    done++;
+                loopGetWalls(j, &ls2, &le2);
+                
+                if (!irngok(ls2, ls, le)
+                    && clockdir(ls2) == 1 && loopInside(x, y, ls2))
+                        return 0;
+                
+                j = ++le2;
             }
-
-            e = --ls;
+            
+            return 1;
         }
+        
+        i = ++le;
     }
     
-    if (flags & 0x04)
+    return 0;
+}
+
+int sectContentsTransfer(int nSectA, int nSectB, INSIDEFUNC pFunc, char flags)
+{
+    char test = (flags & TRANSF_TEST) != 0;
+    
+    int i, j, s, e, ls = 0, le;
+    int done = 0, odone;
+    int dSect;
+
+    if (nSectA == nSectB)
+        return 0;
+
+    if (flags & TRANSF_LOOP)
+    {
+        do
+        {
+            getSectorWalls(nSectA, &s, &e);
+            odone = done;
+            
+            for (i = e; i >= s; i = --ls)
+            {
+                loopGetWalls(i, &ls, &le);
+                if (clockdir(ls) == 0)
+                    continue;
+                
+                if (flags & TRANSF_INS_SRC)
+                {
+                    for(j = ls; j <= le && !pFunc(wall[j].x, wall[j].y, nSectA); j++);
+
+                    if (j <= le)
+                        continue;
+                }
+                
+                if ((dSect = nSectB) < 0)
+                {
+                    dSect = numsectors;
+                    while(--dSect >= 0)
+                    {
+                        if (dSect == nSectA)
+                            continue;
+                        
+                        for(j = ls; j <= le
+                            && wall[j].nextsector != dSect && pFunc(wall[j].x, wall[j].y, dSect); j++);
+                        
+                        if (j <= le)
+                            continue;
+                        
+                        break;
+                    }
+                }
+                else
+                {
+                    for(j = ls; j <= le
+                        && wall[j].nextsector != dSect && pFunc(wall[j].x, wall[j].y, dSect); j++);
+                        
+                    if (j <= le)
+                        continue;
+                }
+                
+                if (dSect < 0
+                    || (!test && loopTransfer(ls, dSect) < 0))
+                        continue;
+                
+                done++;
+                break;
+            }
+        }
+        while(!test && odone != done);
+    }
+    
+    if ((flags & TRANSF_SPR) && nSectB >= 0)
     {
         for (s = headspritesect[nSectA]; s >= 0;)
         {
-            if (pInside(sprite[s].x, sprite[s].y, nSectB))
+            if (pFunc(sprite[s].x, sprite[s].y, nSectB))
             {
                 ChangeSpriteSect(s, nSectB);
                 s = headspritesect[nSectA];
@@ -2078,6 +2278,159 @@ int sectContentsTransfer(int nSectA, int nSectB, char flags)
     }
  
     return done;
+}
+
+int ChangeWallLoopSect(int nWall, char relHeight)
+{
+    struct INFO : LINE2D
+    {
+        uint8_t flags;
+        int16_t sector;
+    };
+    
+    memset(visited, 0, sizeof(visited));
+    VOIDLIST list(sizeof(INFO));
+    INFO *p, *p2, *f, *l;
+    
+    int32_t i = highlightcnt, j, c = 0;
+    int32_t nSect, nNext, nNew, *pID;
+    int32_t s, e;
+    
+    char hglt = 0;
+    
+    while(--i >= 0)
+    {
+        j = highlight[i];
+        if (j & 0xc000)
+            continue;
+        
+        hglt = 1;
+        
+        if (j == nWall)
+            nWall = -1;
+        
+        p = (INFO*)list.Add();
+        getWallCoords(j, &p->x1, &p->y1, &p->x2, &p->y2);
+        p->sector = sectorofwall(j);
+        p->flags = 0x00;
+        
+        if (visited[j])
+            continue;
+        
+        loopGetWalls(j, &s, &e);
+        if (clockdir(s) == 1)
+            p->flags = 0x01, c++;
+        
+        memset(&visited[s], 1, e-s+1);
+    }
+    
+    if (nWall >= 0)
+    {
+        IDLIST node(1);
+        collectWallsOfNode(&node, nWall, 0x01);
+        
+        for (pID = node.First(); *pID >= 0; pID++)
+        {
+            p = (INFO*)list.Add();
+            getWallCoords(*pID, &p->x1, &p->y1, &p->x2, &p->y2);
+            p->sector = sectorofwall(*pID);
+            p->flags = 0x02;
+            c++;
+        }
+    }
+    
+    if (c <= 0)
+        return 0;
+    
+    f = (INFO*)list.First();
+    l = (INFO*)list.Last();
+
+    if (relHeight)
+    {
+        // Offset height of the sectors relative
+        // to it's potential new
+        // parents
+        
+        memset(visited, 0, sizeof(visited));
+        
+        for (p = f; p <= l; p++)
+        {
+            if ((p->flags & 0x01) == 0
+                || (nWall = findWallAtPos(p->sector, p->x1, p->y1, p->x2, p->y2)) < 0)
+                    continue;
+
+            nNext = wall[nWall].nextsector;
+            nSect = p->sector;
+            
+            if (inside_SLOW(p->x1, p->y1, nSect))
+                continue;
+            
+            nNew = numsectors;
+            while(--nNew >= 0)
+            {
+                if (nNew == nNext || !inside_SLOW(p->x1, p->y1, nNew))
+                    continue;
+                
+                // Is there any loops that would be transfered to new parent?
+                if (!sectContentsTransfer(nSect, nNew, inside_SLOW, TRANSF_LOOP|TRANSF_INS_SRC|TRANSF_TEST))
+                    continue;
+                
+                // Offset the parent
+                sectSetupZOffset(nNext, &sector[nSect], &sector[nNew], 0x03);
+                visited[nNew] = visited[nNext] = visited[nSect] = 1;
+                
+                for (p2 = f; p2 <= l; p2++)
+                {
+                    // and everything inside it
+                    if (visited[p2->sector] || !loopInside(p2->x1, p2->y1, nWall))
+                        continue;
+                    
+                    sectSetupZOffset(p2->sector, &sector[nSect], &sector[nNew], 0x03);
+                    visited[p2->sector] = 1;
+                }
+                
+                break;
+            }
+        }
+    }
+    
+    memset(visited, 0, sizeof(visited));
+    c = 0;
+    
+    for (p = f; p <= l; p++)
+    {
+        // Cannot rely on p->sector because sector changes
+        // on transfer, so search in global
+        // scope
+        
+        if ((nWall = findWallAtPos(p->x1, p->y1, p->x2, p->y2)) < 0)
+            continue;
+        
+        if ((s = sectorofwall(nWall)) < 0 || visited[s])
+            continue;
+        
+        c += sectContentsTransfer(s, -1, inside_SLOW, TRANSF_LOOP|TRANSF_INS_SRC);
+        visited[s] = 1;
+    }
+    
+    if (hglt && c > 0)
+    {
+        // Finally, have to rebuild highlight
+        // because wall ids got
+        // changed
+        
+        hgltReset(kHgltWall);
+        
+        for (p = f; p <= l; p++)
+        {
+            if ((nWall = findWallAtPos(p->x1, p->y1, p->x2, p->y2)) < 0)
+                continue;
+
+            hglt2dAdd(OBJ_WALL, nWall);
+        }
+    }
+    
+    return c;
 }
 
 int redSectorMake(int nWall)
@@ -2115,7 +2468,7 @@ int redSectorMake(int nWall)
 
         if (s > e)
         {
-            sectLoopTransfer(nOSect, nSect);
+            sectContentsTransfer(nOSect, nSect, ED32_Inside, TRANSF_LOOP);
             worldSprCallFunc(sprFixSector);
             r = 0;
         }
@@ -2580,7 +2933,7 @@ int fixWallLoops(void)
                     {
                         getWallCoords(sector[nSect].wallptr, &x, &y), t = numsectors;
                         if (headspritesect[nSect] >= 0)
-                            sectContentsTransfer(nSect, IncRotate(nSect, numsectors), 0x04);
+                            sectContentsTransfer(nSect, IncRotate(nSect, numsectors), TRANSF_SPR);
                     }
                     
                     totalFound++, totalFixed++;
@@ -2648,7 +3001,7 @@ int worldSprCallFunc(HSPRITEFUNC pFunc, int nData)
 int collectWallsOfNode(IDLIST* pList, int nWall, char flags)
 {
     int nWallNum = numwalls;
-    int32_t *p, l, n, t;
+    int32_t *p, n, t;
 
     pList->Add(nWall);
     t = nWall;
@@ -2696,15 +3049,16 @@ int collectWallsOfNode(IDLIST* pList, int nWall, char flags)
 
     if (flags & 0x01)
     {
-        if ((l = pList->GetLength()) > 0)
+        p = pList->First();
+        while(*p >= 0)
         {
-            p = pList->GetPtr();
-            while(--l >= 0)
+            if ((n = wall[*p].nextwall) < 0 || pList->Exists(n))
             {
-                n = p[l];
-                if (wall[n].nextwall >= 0)
-                    pList->AddIfNot(wall[n].nextwall), p = pList->GetPtr();
+                p++;
+                continue;
             }
+            
+            pList->Add(n), p = pList->First();
         }
     }
 
@@ -2826,6 +3180,13 @@ int isClockDir(walltype* p, int c, char dragit)
         return 1;
 }
 
+char isClockDir(int nWall)
+{
+    int s, e;
+    loopGetWalls(nWall, &s, &e);
+    return (clockdir(s) == 0);
+}
+
 void flipPoints(POINT2D* p, int c)
 {
     int i = 0, h = c >> 1;
@@ -2911,6 +3272,7 @@ char sectorToolDisableAll(char alsoFreeDraw)
 
     if (pGDoorSM)       r = 1, DELETE_AND_NULL(pGDoorSM);
     if (pGDoorR)        r = 1, DELETE_AND_NULL(pGDoorR);
+    if (pGDoorZ)        r = 1, DELETE_AND_NULL(pGDoorZ);
     if (pGCircleW)      r = 1, DELETE_AND_NULL(pGCircleW);
     if (pGLShape)       r = 1, DELETE_AND_NULL(pGLShape);
     if (pGArc)          r = 1, DELETE_AND_NULL(pGArc);

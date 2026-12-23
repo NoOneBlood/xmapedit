@@ -256,7 +256,9 @@ char LOOPBUILD::SetupAutoCompletion(void)
     int x1 = point[0].x, x2 = point[numPoints-1].x;
     int y1 = point[0].y, y2 = point[numPoints-1].y;
     int onumpoints = numPoints;
-    int s, e;
+    int s, e, ls, le;
+    
+    char ok;
 
     if ((s = findSolidWallAtPos(x1, y1)) < 0
         || (e = findSolidWallAtPos(x2, y2)) < 0)
@@ -265,7 +267,18 @@ char LOOPBUILD::SetupAutoCompletion(void)
     IDLIST list(1);
 
     // Can walls reach each other?
-    if (collectOuterWalls(s, &list) && list.Exists(e) && list.Exists(s))
+    loopGetWalls(s, &ls, &le);
+    if ((ok = irngok(e, ls, le)) == 0)
+    {
+        ok = collectOuterWalls(s, &list) && list.Exists(e) && list.Exists(s);
+    }
+    else
+    {
+        while(ls <= le)
+            list.Add(ls), ls++;
+    }
+    
+    if (ok)
     {
         if (numAutoPoints)
             RemAutoPoints();

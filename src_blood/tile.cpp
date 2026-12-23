@@ -758,10 +758,19 @@ int tileBuildHistogram( int type )
     switch ( type )
     {
         case OBJ_WALL:
-            for (i = 0; i < numwalls; i++) tileHist[wall[i].picnum]++;
+            for (i = 0; i < numwalls; i++)
+            {
+                if (wallVisible(i))
+                    tileHist[wall[i].picnum]++;
+            }
             break;
         case OBJ_MASKED:
-            for (i = 0; i < numwalls; i++) tileHist[wall[i].overpicnum]++;
+            for (i = 0; i < numwalls; i++)
+            {
+                if (wallVisible(i)
+                    && ((wall[i].cstat & kWallMasked) || (wall[i].cstat & kWallOneWay)))
+                        tileHist[wall[i].overpicnum]++;
+            }
             break;
         case OBJ_CEILING:
             for (i = 0; i < numsectors; i++) tileHist[sector[i].ceilingpicnum]++;
@@ -1053,7 +1062,7 @@ int tilePick( int nTile, int nDefault, int type, char* titleArg, char flags) {
                                 QFONT* pFont = qFonts[1];
                                 tx = x + bsx - kMar, ty = y + bsy - kMar;
                                 sprintf(buffer, "%d", tileHist[nDTile]); j = gfxGetTextLen(buffer, pFont);
-                                gfxPrinTextShadow(tx - j, ty - pFont->height, gStdColor[18], buffer, pFont);
+                                gfxPrinTextShadow(tx - j, ty - pFont->height, gStdColor[11], buffer, pFont);
                                 fX = j + kMar;
                             }
                         }

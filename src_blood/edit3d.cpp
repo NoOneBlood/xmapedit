@@ -33,16 +33,8 @@
 #include "xmpview.h"
 
 /*******************************************************************************
-                                    Defines
-*******************************************************************************/
-#define kMaxVisited         kMaxSectors + kMaxWalls // set to larger of kMaxSectors and kMaxWalls
-
-
-/*******************************************************************************
                                 Local Variables
 *******************************************************************************/
-static BOOL visited[kMaxVisited];
-
 static ushort WallShadeFrac[kMaxWalls];
 static ushort FloorShadeFrac[kMaxSectors];
 static ushort CeilShadeFrac[kMaxSectors];

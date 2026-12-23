@@ -1818,6 +1818,9 @@ void LinkWall(int nWall, XWALL *pXWall, EVENT event)
 
 void trTriggerSector(unsigned int nSector, XSECTOR *pXSector, int command)
 {
+    if (!gPreviewMode)
+        return;
+    
     if (!pXSector->locked && !pXSector->isTriggered)
     {
 
@@ -1838,6 +1841,9 @@ void trTriggerSector(unsigned int nSector, XSECTOR *pXSector, int command)
 
 void trTriggerWall(unsigned int nWall, XWALL *pXWall, int command)
 {
+    if (!gPreviewMode)
+        return;
+    
     if (!pXWall->locked && !pXWall->isTriggered)
     {
 
@@ -1857,6 +1863,10 @@ void trTriggerWall(unsigned int nWall, XWALL *pXWall, int command)
 }
 
 void trTriggerSprite(unsigned int nSprite, XSPRITE *pXSprite, int command) {
+    
+    if (!gPreviewMode)
+        return;
+    
     if (!pXSprite->locked && !pXSprite->isTriggered) {
 
         if (pXSprite->triggerOnce)

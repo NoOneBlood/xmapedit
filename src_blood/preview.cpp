@@ -290,9 +290,9 @@ void PREVIEW_MODE::Stop()
 	automapping = 0;
     
 	// free lists
-	gProxySpritesList.Free();
-	gSightSpritesList.Free();
-	gPhysSpritesList.Free();
+	//gProxySpritesList.Free();
+	//gSightSpritesList.Free();
+	//gPhysSpritesList.Free();
 	
 	gScreen.msgShowTotal = 1;
     gMisc.pan = panState;

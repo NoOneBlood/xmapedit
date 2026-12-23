@@ -779,9 +779,9 @@ void eraseExtra() {
 
 }
 
-int getHighlightedObject() {
-
-    if (qsetmode == 200)
+int getHighlightedObject()
+{
+    if (ED3D)
     {
         sectorhighlight = searchsector;
         pointhighlight = -1;
@@ -823,7 +823,7 @@ int getHighlightedObject() {
     }
     else if (sectorhighlight >= 0)
     {
-        searchstat      = OBJ_FLOOR;
+        searchstat      = (gScreen2D.prefs.showMap < 2 ) ? OBJ_FLOOR : OBJ_CEILING;
         searchsector    = sectorhighlight;
         return 300;
     }
@@ -2404,10 +2404,42 @@ char scanWallOfSector(SCANWALL* pIn, SCANWALL* pOut, int snapDist)
 
     if (pOut->w >= 0)
     {
+        int x1, y1, x2, y2, d1, d2;
+        int wx, wy, s, e;
+        int a1, a2, da;
+        
+        getSectorWalls(nSect, &s, &e);
+        
+        x1 = pIn->pos.x;
+        y1 = pIn->pos.y;
+        
+        while(s <= e)
+        {
+            getWallCoords(s, &wx, &wy);
+            if (pointOnLine(wx, wy, x1, y1, hx, hy) == 3)
+                hx = wx, hy = wy, pOut->w = s;
+            
+            s++;
+        }
+        
+        getWallCoords(pOut->w, &wx, &wy);
+        if (pointOnLine(wx, wy, x1, y1, hx, hy) != 0)
+        {
+            a1 = getangle(x1-hx, y1-hy);
+            a2 = GetWallAngle(pOut->w);
+            da = klabs(a2-a1);
+            
+            if (da < 8)
+            {
+                pOut->pos.New(pIn->pos.a, hx, hy, pIn->pos.z);
+                pOut->w = -1;
+                return 0;
+            }
+        }
+        
         r = 1;
         if (snapDist > 0)
         {
-            int x1, y1, x2, y2, d1, d2;
             getWallCoords(pOut->w, &x1, &y1, &x2, &y2);
             d1 = exactDist(x1-hx, y1-hy), d2 = exactDist(x2-hx, y2-hy);
 

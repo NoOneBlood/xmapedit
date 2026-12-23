@@ -758,7 +758,7 @@ void SCREEN2D::DrawWall(int nWall)
             THICK = (oneSideBlock) ? 2 : 1;
     }
 
-    color = GetWallColor(nWall, (nWall == linehighlight || TestBitString(hgltwall, nWall)) ? h : 0);
+    color = GetWallColor(nWall, (nWall == linehighlight) ? h : 0);
     
     if (oneSideBlock)
     {
@@ -1056,57 +1056,61 @@ void SCREEN2D::ScreenDraw(void)
     else if (data.grid)
         DrawGrid();
 
-    /* flood sectors using translucency */
-    ////////////////////////////
-    if (prefs.useTransluc)
+    
+    if (prefs.showHighlight)
     {
-        gfxTranslucency(1);
-
-        // flood current sector
-        if (sectorhighlight >= 0)
+        /* flood sectors using translucency */
+        ////////////////////////////
+        if (prefs.useTransluc)
         {
-            color = ColorGet(kColorGrey28);
-            FillSector(sectorhighlight, color, 1);
-        }
+            gfxTranslucency(1);
 
-        if (highlightsectorcnt > 0 || gJoinSector >= 0)
-        {
-            color = ColorGet(kColorLightGreen);
-
-            // flood sectors in a highlight
-            for (i = 0; i < highlightsectorcnt; i++)
+            // flood current sector
+            if (sectorhighlight >= 0)
             {
-                nSect = highlightsector[i];
-                if (nSect != gJoinSector)
-                    FillSector(nSect, color, 1);
+                color = ColorGet(kColorGrey28);
+                FillSector(sectorhighlight, color, 1);
+            }
+
+            if (highlightsectorcnt > 0 || gJoinSector >= 0)
+            {
+                color = ColorGet(kColorLightGreen);
+
+                // flood sectors in a highlight
+                for (i = 0; i < highlightsectorcnt; i++)
+                {
+                    nSect = highlightsector[i];
+                    if (nSect != gJoinSector)
+                        FillSector(nSect, color, 1);
+                }
+
+                // flood sector waiting for merging
+                if (gJoinSector >= 0)
+                {
+                    color = ColorGet(kColorYellow);
+                    FillSector(gJoinSector, color, 1);
+                }
+            }
+
+            gfxTranslucency(0);
+        }
+        else
+        {
+            // flood sectors in a highlight
+            if (highlightsectorcnt > 0)
+            {
+                color = ColorGet(kColorLightGreen);
+                i = highlightsectorcnt;
+                while(--i >= 0)
+                    FillSector(highlightsector[i], color);
             }
 
             // flood sector waiting for merging
             if (gJoinSector >= 0)
             {
                 color = ColorGet(kColorYellow);
-                FillSector(gJoinSector, color, 1);
+                FillSector(gJoinSector, color);
             }
-        }
-
-        gfxTranslucency(0);
-    }
-    else
-    {
-        // flood sectors in a highlight
-        if (highlightsectorcnt > 0)
-        {
-            color = ColorGet(kColorLightGreen);
-            i = highlightsectorcnt;
-            while(--i >= 0)
-                FillSector(highlightsector[i], color);
-        }
-
-        // flood sector waiting for merging
-        if (gJoinSector >= 0)
-        {
-            color = ColorGet(kColorYellow);
-            FillSector(gJoinSector, color);
         }
     }
 
@@ -1267,10 +1271,14 @@ void SCREEN2D::ScreenDraw(void)
         if (pointhighlight >= 0 && (pointhighlight & 0xC000) == 0)
         {
             i = pointhighlight;
+
+            fc = ColorGet(kColorWhite, 0);
+            bc = ColorGet(kColorGrey24, 0);
+
             x1 = cscalex(wall[i].x);
             y1 = cscaley(wall[i].y);
             if (OnScreen(x1, y1, vertexSize))
-                DrawVertex(x1, y1, fc, bc, vertexSize);
+                DrawVertex(x1, y1, bc, fc, vertexSize);
         }
     }
 
@@ -1504,6 +1512,7 @@ void SCREEN2D::ScreenDraw(void)
         if (pGCircleW)                                  pGCircleW->Draw(this);
         else if (pGDoorSM && pGDoorSM->StatusGet() > 0) pGDoorSM->Draw(this);
         else if (pGDoorR && pGDoorR->StatusGet() > 0)   pGDoorR->Draw(this);
+        else if (pGDoorZ)                               pGDoorZ->Draw(this);
         else if (pGLShape)                              pGLShape->Draw(this);
         else if (pGArc)                                 pGArc->Draw(this);
         else if (pGLoopSplit)                           pGLoopSplit->Draw(this);

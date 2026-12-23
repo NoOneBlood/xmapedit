@@ -33,6 +33,7 @@
 SCREEN2D gScreen2D;
 DOOR_ROTATE* pGDoorR = NULL;
 DOOR_SLIDEMARKED* pGDoorSM = NULL;
+DOOR_ZMOTION* pGDoorZ = NULL;
 CIRCLEWALL* pGCircleW = NULL;
 LOOPSHAPE* pGLShape = NULL;
 LOOPBUILD* pGLBuild = NULL;
@@ -175,8 +176,8 @@ void CIRCLEWALL::Insert()
 
     if (nSectA >= 0 && nSectB >= 0)
     {
-        sectLoopTransfer(nSectA, nSectB);
-        sectLoopTransfer(nSectB, nSectA);
+        sectContentsTransfer(nSectA, nSectB, ED32_Inside, TRANSF_LOOP);
+        sectContentsTransfer(nSectB, nSectA, ED32_Inside, TRANSF_LOOP);
     }
 
     CleanUp();
@@ -416,36 +417,48 @@ int getlinehighlight(int nTresh, int x, int y, int nZoom)
 }
 
 
-int getpointhighlight(int nTresh, int x, int y, int nZoom)
+int getpointhighlight(int nTresh, int x, int y, int nZoom, char flags)
 {
+    if ((flags & 0x03) == 0x03)
+        return -1;
+    
     int closest = divscale14(nTresh, nZoom);
     int nSect = -1, i = 0, n = -1;
     int d, s, e;
-
+    
+    char chkSprites = (flags & 0x01) == 0;
+    char chkWalls   = (flags & 0x02) == 0;
+    
     for (i = 0; i < numsectors; i++)
     {
         for (s = headspritesect[i]; s >= 0; s = nextspritesect[s])
         {
-            // last closest sprite
-            if ((d = approxDist(x - sprite[s].x, y - sprite[s].y)) <= closest)
+            if (chkSprites)
             {
-                n = s | 0x4000;
-                closest = d;
-                nSect = i;
+                // last closest sprite
+                if ((d = approxDist(x - sprite[s].x, y - sprite[s].y)) <= closest)
+                {
+                    n = s | 0x4000;
+                    closest = d;
+                    nSect = i;
+                }
             }
         }
-
-        getSectorWalls(i, &s, &e);
-        while(s <= e)
+        
+        if (chkWalls)
         {
-            if ((d = approxDist(x - wall[s].x, y - wall[s].y)) < closest)
+            getSectorWalls(i, &s, &e);
+            while(s <= e)
             {
-                closest = d;
-                nSect = i;
-                n = s;
-            }
+                if ((d = approxDist(x - wall[s].x, y - wall[s].y)) < closest)
+                {
+                    closest = d;
+                    nSect = i;
+                    n = s;
+                }
 
-            s++;
+                s++;
+            }
         }
     }
 
@@ -485,36 +498,24 @@ int getSectOf(int nType, int nID)
     return -1;
 }
 
-void sprFixSector2(spritetype* pSpr, int nSect)
-{
-    int s = (nSect >= 0) ? nSect : pSpr->sectnum;
-    if (FindSector(pSpr->x, pSpr->y, pSpr->z, &s))
-    {
-        if (s != pSpr->sectnum)
-            ChangeSpriteSect(pSpr->index, s);
-        
-        return;
-    }
-    
-    s = pSpr->sectnum;
-    if (FindSector(pSpr->x, pSpr->y, &s))
-    {
-        if (s != pSpr->sectnum)
-            ChangeSpriteSect(pSpr->index, s);
-        
-        return;
-    }
-}
-
 void ProcessInput2D( void )
 {
-    static int capstat = 0, capx = 0, capy = 0, spridx = -1;
+    static int capstat = 0, capx = 0, capy = 0;
     int x, y, j = 0, k = 0, i = 0, nSect = -1;
     int nStat, nThick, s, e; char* msg;
     int r;
     
-    static int zto = 0x80000000, zbo = 0x80000000;
-    static int zt, zb, hg;
+    static struct
+    {
+        int zto, zbo;
+        int zt, zb;
+        int hg;
+    }
+    drag;
+    
+    drag.zto = 0x80000000;
+    drag.zbo = 0x80000000;
+    
     char cSpr, fSpr;
     
     static int hgltType2 = 0;
@@ -523,7 +524,7 @@ void ProcessInput2D( void )
     INPUTPROC* pInput;
 
     short *hgltcntptr = NULL;
-    short ACTION = -1, idx = -1;
+    short ACTION = -1, id[2];
     char keyhold = 0;
 
     gMouse.Read();
@@ -742,23 +743,23 @@ void ProcessInput2D( void )
                         
                         if (hgltSprCount())
                         {
-                            if (zto == 0x80000000)
+                            if (drag.zto == 0x80000000)
                             {
-                                hgltSprGetZOffsets(&zto, &zbo); // keep z-offsets
-                                hgltSprGetZEdges(&zt, &zb);
-                                hg = klabs(zb-zt);
+                                hgltSprGetZOffsets(&drag.zto, &drag.zbo); // keep z-offsets
+                                hgltSprGetZEdges(&drag.zt, &drag.zb);
+                                drag.hg = klabs(drag.zb - drag.zt);
                             }
                             
                             for (i = 0; i < highlightcnt; i++)
                             {
-                                if ((highlight[i] & 0xC000) != 0)
+                                if ((highlight[i] & 0xC000) == 0)
                                 {
-                                    j = highlight[i] & 0x3FFF;
-                                    sprite[j].x += x, sprite[j].y += y;
-                                    sprFixSector2(&sprite[j], sectorhighlight);
+                                    drag.hg = -1; // do not change z of sprites
+                                    continue;
                                 }
-                                else
-                                    hg = -1; // do not change z of sprites
+                                
+                                j = highlight[i] & 0x3FFF;
+                                sprite[j].x += x, sprite[j].y += y;
                             }
                         }
                     }
@@ -766,11 +767,11 @@ void ProcessInput2D( void )
                     {
                         spritetype* pSpr =& sprite[searchwall];
 
-                        if (zto == 0x80000000)
+                        if (drag.zto == 0x80000000)
                         {
-                            sprGetZOffsets(pSpr->index, &zto, &zbo); // keep z-offsets
-                            GetSpriteExtents(pSpr, &zt, &zb);
-                            hg = klabs(zb-zt);
+                            sprGetZOffsets(pSpr->index, &drag.zto, &drag.zbo); // keep z-offsets
+                            GetSpriteExtents(pSpr, &drag.zt, &drag.zb);
+                            drag.hg = klabs(drag.zb - drag.zt);
                         }
 
                         pSpr->x = x; pSpr->y = y;
@@ -838,6 +839,7 @@ void ProcessInput2D( void )
         {
             getHighlightedObject();
 
+            id[0] = id[1] = -1;
             switch (searchstat)
             {
                 case OBJ_SPRITE:
@@ -850,9 +852,13 @@ void ProcessInput2D( void )
                                 // need a wall point here
                                 if (linehighlight >= 0)
                                 {
+                                    id[0] = linehighlight;
+                                    id[1] = wall[linehighlight].point2;
+                                    
                                     if ((pointhighlight & 0xc000) == 0)
                                     {
-                                        idx = pointhighlight;
+                                        id[0] = pointhighlight;
+                                        id[1] = -1;
                                         break;
                                     }
                                     else
@@ -863,7 +869,7 @@ void ProcessInput2D( void )
                                 }
                                 // no break
                             case OBJ_SPRITE:
-                                idx = searchwall;
+                                id[0] = searchwall;
                                 break;
                         }
                         break;
@@ -875,16 +881,16 @@ void ProcessInput2D( void )
                     if (!(shift & 0x01)) break;
                     hgltReset(kHgltPoint); // reset highlight points
                     searchstat = OBJ_SECTOR; // for names
-                    idx = searchsector;
+                    id[0] = searchsector;
                     break;
             }
 
-            if (Beep(idx >= 0))
+            if (Beep(id[0] >= 0))
             {
                 int nSect, ms, me;
                 int cnt = 0;
 
-                if (ctrl && (nSect = getSectOf(searchstat, idx)) >= 0)
+                if (ctrl && (nSect = getSectOf(searchstat, id[0])) >= 0)
                 {
                     if (alt)
                         hgltReset(kHgltPoint);
@@ -893,8 +899,8 @@ void ProcessInput2D( void )
                     {
                         case OBJ_WALL:
                             sectLoopMain(nSect, &ms, &me);
-                            if (irngok(idx, ms, me))    getSectorWalls(nSect, &s, &e);
-                            else                        loopGetWalls(idx, &s, &e);
+                            if (irngok(id[0], ms, me))    getSectorWalls(nSect, &s, &e);
+                            else                          loopGetWalls(id[0], &s, &e);
 
                             for (i = s; i <= e && hgltCheck(searchstat, i) >= 0; i++);
 
@@ -914,21 +920,29 @@ void ProcessInput2D( void )
                             break;
                     }
                 }
-                else
+                else if (id[0] >= 0 && id[1] >= 0)
                 {
-                    ACTION = (hgltCheck(searchstat, idx) < 0);
-                    cnt = (ACTION) ? hglt2dAdd(searchstat, idx)
-                                        : hglt2dRemove(searchstat, idx);
-                }
-
-                if (ACTION == 1)
-                {
-                    scrSetMessage("%d %s(s) was added in a highlight.", cnt, gSearchStatNames[searchstat]);
+                    for (i = 0; i < 2 && hgltCheck(searchstat, id[i]) >= 0; i++);
+                    
+                    ACTION = (i < 2);
+                    for (i = 0; i < 2; i++)
+                        cnt += ((ACTION) ? hglt2dAdd(searchstat, id[i])
+                                            : hglt2dRemove(searchstat, id[i]));
                 }
                 else
                 {
-                    scrSetMessage("%d %s(s) was removed from a highlight.", cnt, gSearchStatNames[searchstat]);
+                    ACTION = (hgltCheck(searchstat, id[0]) < 0);
+                    cnt = (ACTION) ? hglt2dAdd(searchstat, id[0])
+                                        : hglt2dRemove(searchstat, id[0]);
                 }
+                
+                scrSetMessage
+                (
+                    "%d %s(s) has been %s a highlight.",
+                    cnt,
+                    gSearchStatNames[searchstat],
+                    (ACTION) ? "added in" : "removed from"
+                );
 
                 asksave = 1;
                 Beep(cnt);
@@ -940,18 +954,20 @@ void ProcessInput2D( void )
 
             if (pGLShape == NULL)
             {
-                if (highlightsectorcnt > 0)
-                    hgltSectAttach(), asksave = 1;
-
                 if (pointdrag >= 0)
                     asksave = 1;
 
-                if ((pointdrag & 0xc000) == 0)
+                if (highlightsectorcnt > 0)
+                    hgltSectAttach(), asksave = 1;
+
+                j = pointdrag;
+                ChangeWallLoopSect((j & 0xc000) ? -1 : j, !shift);
+
+                if ((j & 0xc000) == 0)
                 {
                     int x1, y1, x2, y2, x3, y3;
                     int nNext;
 
-                    j = pointdrag;
                     getWallCoords(j, &x3, &y3);
                     worldSprCallFunc(sprFixSector, 0x01);
 
@@ -974,36 +990,38 @@ void ProcessInput2D( void )
                             deletePoint(i);
                     }
                 }
-                else if (pointdrag >= 0 && zto != 0x80000000)
+                else if (j >= 0 && drag.zto != 0x80000000)
                 {
                     spritetype* pSpr = &sprite[pointdrag & 0x3FFF];
                     
                     if (sprInHglt(pSpr->index) && hgltSprCount() > 1)
                     {
-                        if (hg >= 0)
+                        if (drag.hg >= 0)
                         {
-                            fSpr = ((hg == 0 || klabs(zbo) < hg) && zbo >= -256);
-                            cSpr = ((hg == 0 || klabs(zto) < hg) && zto <= +256);
-                            j = ClipLow(hg>>2, 128);
+                            hgltSprCallFunc(sprFixSector2, sectorhighlight);
+                            
+                            fSpr = ((drag.hg == 0 || klabs(drag.zbo) < drag.hg) && drag.zbo >= -256);
+                            cSpr = ((drag.hg == 0 || klabs(drag.zto) < drag.hg) && drag.zto <= +256);
+                            j = ClipLow(drag.hg>>2, 128);
                             
                             if ((fSpr && cSpr) || (!fSpr && !cSpr)) hgltSprClamp(-j, j, 0x03);
-                            else if (fSpr)                          hgltSprPutOnFloor(zbo);
-                            else if (cSpr)                          hgltSprPutOnCeiling(klabs(zto));
+                            else if (fSpr)                          hgltSprPutOnFloor(drag.zbo);
+                            else if (cSpr)                          hgltSprPutOnCeiling(klabs(drag.zto));
                         }
                     }
                     else
                     {
-                        fSpr = ((hg == 0 || klabs(zbo) < hg) && zbo >= -256);
-                        cSpr = ((hg == 0 || klabs(zto) < hg) && zto <= +256);
-                        j = ClipLow(hg>>2, 128);
+                        fSpr = ((drag.hg == 0 || klabs(drag.zbo) < drag.hg) && drag.zbo >= -256);
+                        cSpr = ((drag.hg == 0 || klabs(drag.zto) < drag.hg) && drag.zto <= +256);
+                        j = ClipLow(drag.hg>>2, 128);
                         
                         if ((fSpr && cSpr) || (!fSpr && !cSpr))     clampSprite(pSpr, 0x03, -j, j);
-                        else if (fSpr)                              sprPutOnFloor(pSpr, zbo);
-                        else if (cSpr)                              sprPutOnCeil(pSpr, klabs(zto));
+                        else if (fSpr)                              sprPutOnFloor(pSpr, drag.zbo);
+                        else if (cSpr)                              sprPutOnCeil(pSpr, klabs(drag.zto));
                     }
                 }
 
-                zto = 0x80000000, zbo = 0x80000000;
+                drag.zto = drag.zbo = 0x80000000;
                 pointdrag = -1;
             }
         }
@@ -1287,12 +1305,75 @@ void ProcessInput2D( void )
                     break;
             }
         }
-        else if (pGDoorSM || pGDoorR)
+        else if (pGDoorSM || pGDoorR || pGDoorZ)
         {
-            sprintf(buffer, "Door wizard");
             nThick = (grid <= 0) ? 128 : (2048 >> grid);
+            sprintf(buffer, "Door wizard");
+            
+            if (pGDoorZ)
+            {
+                nStat = pGDoorZ->StatusGet();
+                
+                if (linehighlight >= 0)
+                {
+                    x = mousxplc, y = mousyplc;
+                    i = linehighlight;
 
-            if (pGDoorSM)
+                    if (!shift)
+                        helperDoGridCorrection(&x, &y);
+
+                    getclosestpointonwall(x, y, i, &x, &y);
+                    
+                    if (!(pGDoorZ->Setup(i, nThick, x, y)))
+                    {
+                        if ((msg = retnCodeCheck(pGDoorZ->StatusGet(), gDoorWizardErrors)) != NULL)
+                            gMapedHud.SetMsgImp(16, "%s error: %s", buffer, msg);
+                    }
+                    else
+                    {
+                        sprintf(buffer2, "[Type=%s, Padding=%dpx] - Press SPACE to", gZDoorTypeNames[pGDoorZ->prefs.type], pGDoorZ->info.padding);
+                        
+                        if (nStat == 4)
+                            gMapedHud.SetMsgImp(16, "%s: %s turn this sector into z-motion", buffer, buffer2);
+                        else
+                            gMapedHud.SetMsgImp(16, "%s: %s insert new door here", buffer, buffer2);
+                        
+                        switch(key)
+                        {
+                            case KEY_PLUS:
+                            case KEY_MINUS:
+                            case KEY_SPACE:
+                            case KEY_F2:
+                            case KEY_F3:
+                                switch(key)
+                                {
+                                    case KEY_PLUS:  pGDoorZ->SetPadding(+8);                                    break;
+                                    case KEY_MINUS: pGDoorZ->SetPadding(-8);                                    break;
+                                    case KEY_F2:    pGDoorZ->prefs.type = IncRotate(pGDoorZ->prefs.type, 3);    break;
+                                    case KEY_F3:    pGDoorZ->info.center ^= 1;                                  break;
+                                    case KEY_SPACE:
+                                        if (nStat <= 0
+                                            || (nStat == 0x04 && !Confirm("Setup door from the sector?")))
+                                                break;
+                                        
+                                        pGDoorZ->Insert();
+                                        DELETE_AND_NULL(pGDoorZ);
+                                        asksave = 1;
+                                        break;
+                                }
+                                key = 0;
+                                BeepOk();
+                                break;
+                        }
+                    }
+                }
+                else
+                {
+                    pGDoorZ->StatusClear(); pGDoorZ->info.canDraw = 0;
+                    gMapedHud.SetMsgImp(16, "%s: Hover a wall", buffer);
+                }
+            }
+            else if (pGDoorSM)
             {
                 if (linehighlight >= 0)
                 {
