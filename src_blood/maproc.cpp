@@ -1665,7 +1665,6 @@ static char edKeyProcShared_KEY_E(char key, char ctrl, char shift, char alt)
 		if ((i = GetNumberBox("Enter sectnum", pSpr->sectnum, pSpr->sectnum)) == pSpr->sectnum)
 		return PROC_OKB;
 	
-
 		ChangeSpriteSect(searchwall, ClipRange(i, 0, numsectors - 1));
 		scrSetMessage("sprite[%d].sectnum = %d", searchwall, pSpr->sectnum);
 		return PROC_OKUB;
@@ -2019,8 +2018,7 @@ static char edKeyProcShared_KEY_U(char key, char ctrl, char shift, char alt)
         if ((nShade = GetNumberBox("Shade", nShade, -1)) == -1)
 
         nShade = ClipRange(nShade, -128, 127);
-											
-		
+												
 		switch (searchstat)
     {
         case OBJ_CEILING:
@@ -2565,23 +2563,14 @@ static char edKeyProc3D_KEY_BACKSPACE(char key, char ctrl, char shift, char alt)
 			ProcessWalls(wallFlagsReset, 0, false, BMODE, buffer);
             break;
 							 
-
         case OBJ_SPRITE:
             ProcessSprites(sprFlagsReset, 0, BMODE, buffer);
             break;
 							 
-
         case OBJ_FLOOR:
 		case OBJ_CEILING:
 		    ProcessSectors(IS_FLOOR ? floorFlagsReset : ceilFlagsReset, searchstat, 0, BMODE, buffer);
-		    break;
-							 
-
-						 
-												 
-										 
-																		  
-							 
+		    break;				 
     }
 		scrSetMessage("%s cstat reset", buffer);
 		return PROC_OKUB;
@@ -2898,7 +2887,6 @@ static char edKeyProc3D_KEY_C(char key, char ctrl, char shift, char alt)
 {
     //  Shift+C paste shade matching target to clipboard
 	
-
     sectortype* pSect; walltype* pWall; spritetype* pSpr;
     int i, j;
 
@@ -4014,7 +4002,6 @@ static char edKeyProc3D_KEY_F2(char key, char ctrl, char shift, char alt)
 {
     char* errMsg;
     int i, nID;
-
 
     if (alt)
     {
