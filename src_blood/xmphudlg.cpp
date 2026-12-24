@@ -187,7 +187,7 @@ DIALOG_ITEM dlgSprite[] =
     { NO,   1,      0,  1,  1,  NUMBER,         "X-coordinate..: %d",       -13421721,          13421722,           NULL,   NULL,               NO_DEFVAL },
     { NO,   1,      0,  2,  2,  NUMBER,         "Y-coordinate..: %d",       -13421721,          13421722,           NULL,   NULL,               NO_DEFVAL },
     { NO,   1,      0,  3,  3,  NUMBER,         "Z-coordinate..: %d",       -13421721,          13421722,           NULL,   NULL,               NO_DEFVAL },
-    { NO,   0,      0,  4,  4,  NUMBER,         "Sectnum.......: %d",       0,                  kMaxSectors-1,      NULL,   NULL,               NO_DEFVAL },
+    { NO,   1,      0,  4,  4,  NUMBER,         "Sectnum.......: %d",       0,                  kMaxSectors-1,      NULL,   NULL,               NO_DEFVAL },
     { NO,   1,      0,  5,  5,  NUMBER,         "Statnum.......: %d",       0,                  kMaxStatus-1,       NULL,   NULL,               0         },
     { NO,   1,      0,  6,  6,  NUMBER,         "Hi-tag........: %d",       -32768,             32767,              NULL,   helperSetFlags,     0         },
     { NO,   1,      0,  7,  7,  NUMBER,         "Lo-tag........: %d",       -32768,             32767,              NULL,   NULL,               0         },

@@ -55,7 +55,7 @@ struct SYSTEM_TILES{
 
 
 extern SYSTEM_TILES gSysTiles;
-
+extern BOOL gShowInfo;
 extern char *viewNames[8];
 extern char *surfNames[15];
 extern char *animNames[4];

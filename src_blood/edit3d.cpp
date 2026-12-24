@@ -1097,10 +1097,11 @@ BOOL F9Menu( void )
                     i = numsectors;
                     while(--i >= 0)
                     {
-                        if (sector[i].extra > 0)
+						 // Check the X-sectors by the Extra index and Type
+                        if (sector[i].extra > 0 && sector[i].type == sector[searchsector].type)
                         {
                             model.reference = xsector[sector[i].extra].reference;
-                            if (memcmp(&model, &xsector[sector[i].extra], sizeof(model)) == 0)
+							if (memcmp(&model, &xsector[sector[i].extra], sizeof(model)) == 0)
                                 list.Add(sector[i].extra);
                         }
                     }

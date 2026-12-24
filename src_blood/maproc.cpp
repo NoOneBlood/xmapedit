@@ -365,7 +365,30 @@ static char edKeyProcShared_KEY_ENTER(char key, char ctrl, char shift, char alt)
     sectortype* pSect = NULL; walltype* pWall = NULL; spritetype* pSpr = NULL;
     int nMark0, nMark1, oCstat, i;
     char ok = 0;
-
+	
+	if (keystatus[KEY_APOSTROPHE]) // paste texture only
+	{
+        switch(searchstat)
+        {
+		   case OBJ_WALL:
+		   case OBJ_MASKED:
+		       wall[searchwall].picnum = temppicnum;
+		       return PROC_OKUB;
+			   
+		   case OBJ_SPRITE:
+		       sprite[searchwall].picnum = temppicnum;
+		       return PROC_OKUB;
+			   
+		   case OBJ_FLOOR:
+		       sector[searchsector].floorpicnum = temppicnum;
+		       return PROC_OKUB;
+			   
+		   case OBJ_CEILING:
+		       sector[searchsector].ceilingpicnum = temppicnum;
+		       return PROC_OKUB;
+	    }
+		return PROC_FAILB;
+	}	
     if (ED3D && gPreviewMode)
     {
         INPUTPROC* pInput = &gEditInput3D[KEY_CAPSLOCK];
@@ -1009,13 +1032,13 @@ char dlgGoToLocation(int* x, int* y, int* z, int* a)
 {
     Window dialog(0, 0, 120, 120, "Goto location");
     
-    Label *lXPOS           = new Label(4, 8, "XPOS:");
+    Label *lXPOS           = new Label(20, 8, "X:");
     EditNumber *eXPOS      = new EditNumber(40, 4, 70, 18, *x);
     
-    Label *lYPOS           = new Label(4, 30, "YPOS:");
+    Label *lYPOS           = new Label(20, 30, "Y:");
     EditNumber *eYPOS      = new EditNumber(40, 26, 70, 18, *y);
     
-    Label *lZPOS           = new Label(4, 52, "ZPOS:");
+    Label *lZPOS           = new Label(20, 52, "Z:");
     EditNumber *eZPOS      = new EditNumber(40, 48, 70, 18, *z);
     
     Label *lANG            = new Label(4, 74, "ANG:");
@@ -1055,14 +1078,16 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
     {
         while( 1 )
         {
-            if ((nType = showButtons(searchFor, LENGTH(searchFor), "Go to...")) == mrCancel)
+            if ((nType = showButtons(searchFor, LENGTH(searchFor), "GoTo...")) == mrCancel)
                 return PROC_FAIL;
 
             nType -= mrUser;
             
             if (nType == OBJ_NONE)
             {
-                x = posx, y = posy, z = posz;
+                x = posx, 
+				y = posy, 
+				z = posz;
                 a = ang;
                 
                 if (dlgGoToLocation(&x, &y, &z, &a))
@@ -1076,7 +1101,7 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
             }
             else
             {
-                sprintf(buffer, "Go to %s #", gSearchStatNames[nType]);
+                sprintf(buffer, "GoTo %s #", gSearchStatNames[nType]);
                 if ((nID = GetNumberBox(buffer, 0, -1)) >= 0)
                     break;
             }
@@ -1122,9 +1147,13 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
         }
         
         if (found)
-        {
-            clampCamera();
-            scrSetMessage("Go to %s #%d", gSearchStatNames[nType], nID);
+		{
+						  
+           scrSetMessage("Go to %s #%d", gSearchStatNames[nType], nID);
+	       clampCamera();
+		}
+        else
+            scrSetMessage ("Sir - %s #%d Not Appearing In This Film", gSearchStatNames[nType], nSearchID);
             return PROC_OKUB;
         }
         
@@ -1626,7 +1655,21 @@ static char edKeyProcShared_KEY_E(char key, char ctrl, char shift, char alt)
 {
     spritetype* pSpr; sectortype* pSect;
     int i;
+ 
+	if (alt)
+	{
+		if (searchstat != OBJ_SPRITE)
+        return PROC_FAILB;
+		
+		pSpr = &sprite[searchwall];
+		if ((i = GetNumberBox("Enter sectnum", pSpr->sectnum, pSpr->sectnum)) == pSpr->sectnum)
+		return PROC_OKB;
+	
 
+		ChangeSpriteSect(searchwall, ClipRange(i, 0, numsectors - 1));
+		scrSetMessage("sprite[%d].sectnum = %d", searchwall, pSpr->sectnum);
+		return PROC_OKUB;
+	}
     if (ED2D && !IsHoverSprite() && !helperTranslateToSector())
         return PROC_FAILB;
 
@@ -1974,27 +2017,48 @@ static char edKeyProcShared_KEY_U(char key, char ctrl, char shift, char alt)
 
         nShade = getShadeOf(searchstat, nID);
         if ((nShade = GetNumberBox("Shade", nShade, -1)) == -1)
-             return PROC_FAILB;
 
         nShade = ClipRange(nShade, -128, 127);
-        setShadeOf(nShade, searchstat, nID);
+											
 		
-		scrSetMessage("%s #%d shade: %d", GetHoverName(), nID, nShade);
+		switch (searchstat)
+    {
+        case OBJ_CEILING:
+	        ProcessSectors(ceilShadeSet, -1, nShade, BMODE, buffer);
+            break;
+			
+        case OBJ_FLOOR:
+            ProcessSectors(floorShadeSet, -1, nShade, BMODE, buffer);
+            break;
+			
+        case OBJ_WALL:
+        case OBJ_MASKED:
+            ProcessWalls(wallShadeSet, nShade, true, BMODE, buffer);
+            break;
+			
+        case OBJ_SPRITE:
+            ProcessSprites(sprShadeSet, nShade, BMODE, buffer);
+            break;		
+    }
+		
+		scrSetMessage("%s shade = %d", buffer, nShade);
         return PROC_OKUB;
     }
+	
     if (IsHoverWall())
-        TranslateWallToSector();
-    else if (IsHoverSprite())
-        searchsector = sprite[searchwall].sectnum;
+		
+			TranslateWallToSector();
+		else if (IsHoverSprite())
+			searchsector = sprite[searchwall].sectnum;
 
-    if (searchsector < 0)
-        return PROC_FAILB;
+		if (searchsector < 0)
+		return PROC_FAILB;
 
     if (ctrl)
     {
         nVis = sector[searchsector].visibility;
         if ((nVis = GetNumberBox("Visibility", nVis, -1)) == -1)
-            return PROC_FAILB;
+        return PROC_FAILB;
 
         nVis = ClipRange(nVis, 0, 255);
         ProcessSectors(sectVisibilitySet, -1, nVis, BMODE | 0x02, buffer);
@@ -2014,17 +2078,30 @@ static char edKeyProcShared_KEY_W(char key, char ctrl, char shift, char alt)
 {
     int nXSect, nWave, i, j;
     int x1, y1, x2, y2;
-
-    if (ED3D)
+			
+	// change lighting waveform
+	if (shift && ED3D) 
     {
-        // change lighting waveform
+								   
         nXSect = GetXSector(searchsector);
         nWave = xsector[nXSect].shadeWave;
-        do
-        {
-            nWave = IncRotate(nWave, 12);
-        }
-        while (gWaveNames[nWave] == NULL);
+		
+		if (shift & 0x01)
+		{
+			do
+			{
+				nWave = IncRotate(nWave, LENGTH(gWaveNames));
+			}
+			while (gWaveNames[nWave] == NULL);
+		}
+		else
+		{
+			do
+			{
+				nWave = DecRotate(nWave, LENGTH(gWaveNames));
+			}
+			while (gWaveNames[nWave] == NULL);			
+		}	
         ProcessSectors(sectFXWaveSet, -1, nWave, BMODE, buffer);
         ProcessSectors(sectFXSetShadeFlags, -1, 1, BMODE);
         scrSetMessage("%s lighting wave: %s", buffer, gWaveNames[nWave]);
@@ -2032,7 +2109,24 @@ static char edKeyProcShared_KEY_W(char key, char ctrl, char shift, char alt)
 
         return PROC_OKUB;
     }
+	
+	if (ED3D)
+	{			
+        // change lighting waveform via dialog
+        nXSect = GetXSector(searchsector);
+        nWave = xsector[nXSect].shadeWave;
+		nWave = showButtons(gWaveNames, LENGTH(gWaveNames), "Lighting Wave") - mrUser;
+		if (nWave < 0)
+        return PROC_FAILB;
 
+	    ProcessSectors(sectFXWaveSet, -1, nWave, BMODE, buffer);
+        ProcessSectors(sectFXSetShadeFlags, -1, 1, BMODE);
+        scrSetMessage("%s lighting wave: %s", buffer, gWaveNames[nWave]);
+        CleanUp();			
+        return PROC_OKUB;
+	}
+		
+    //2D Comments			 
     if (gCmtPrefs.enabled)
     {
         gScreen2D.GetPoint(searchx, searchy, &x1, &y1), x2 = x1, y2 = y1;
@@ -2468,29 +2562,29 @@ static char edKeyProc3D_KEY_BACKSPACE(char key, char ctrl, char shift, char alt)
     {
         case OBJ_WALL:
         case OBJ_MASKED:
-            wall[searchwall].cstat = 0;
-            scrSetMessage("Wall #%d cstat reset", searchwall);
-            return PROC_OKUB;
+			ProcessWalls(wallFlagsReset, 0, false, BMODE, buffer);
+            break;
+							 
 
         case OBJ_SPRITE:
-            sprite[searchwall].cstat = kSprOrigin;
-            scrSetMessage("Sprite #%d cstat reset", searchwall);
-            return PROC_OKUB;
+            ProcessSprites(sprFlagsReset, 0, BMODE, buffer);
+            break;
+							 
 
         case OBJ_FLOOR:
-            sector[searchsector].floorstat = 0;
-			sector[searchsector].floorslope = 0;
-            scrSetMessage("Sector #%d floor cstat reset", searchsector);
-            return PROC_OKUB;
+		case OBJ_CEILING:
+		    ProcessSectors(IS_FLOOR ? floorFlagsReset : ceilFlagsReset, searchstat, 0, BMODE, buffer);
+		    break;
+							 
 
-        case OBJ_CEILING:
-            sector[searchsector].ceilingstat = 0;
-			sector[searchsector].ceilingslope = 0;
-            scrSetMessage("Sector #%d ceiling cstat reset", searchsector);
-            return PROC_OKUB;
+						 
+												 
+										 
+																		  
+							 
     }
-
-    return PROC_FAILB;
+		scrSetMessage("%s cstat reset", buffer);
+		return PROC_OKUB;
 }
 
 // ----------------------------------------------------------------------------- //
@@ -2802,8 +2896,8 @@ static char edKeyProc3D_KEY_PLUS(char key, char ctrl, char shift, char alt)
 
 static char edKeyProc3D_KEY_C(char key, char ctrl, char shift, char alt)
 {
-    //Shift+C paste shade matching target to clipboard
-    //Alt+C   paste tiles matching target to clipboard
+    //  Shift+C paste shade matching target to clipboard
+	
 
     sectortype* pSect; walltype* pWall; spritetype* pSpr;
     int i, j;
@@ -2867,7 +2961,8 @@ static char edKeyProc3D_KEY_C(char key, char ctrl, char shift, char alt)
             return PROC_OKUB;
         }
     }
-
+	
+	//   Alt+C   paste tiles matching target to clipboard
     if (!alt)
         return PROC_FAILB;
 
@@ -3101,20 +3196,46 @@ static char edKeyProc3D_KEY_F(char key, char ctrl, char shift, char alt)
         }
         
         ProcessSprites(sprFlipSet, i, BMODE, buffer);
-        
-        if (pSpr->cstat & kSprFlipX)
-            strcat(buffer," x-flipped");
+		
+		if ((pSpr ->cstat & kSprRelMask) == kSprFloor && (pSpr->cstat & kSprOneSided))	
+		
+		{
+			switch (pSpr->cstat & kSprFlipMask)
+			{
+				case kSprFlipX:
+				strcat(buffer, " x-flipped on the upper side"); 
+				break;
+				
+				case kSprFlipX|kSprFlipY:
+				strcat(buffer, " reversed from above to below");
+				break;	
+				
+				case kSprFlipY:
+				strcat(buffer, " x-flipped on the lower side");
+				break;
+				
+				default:
+				strcat(buffer, " reversed from below to above");
+				break;
+			}
+		}
+		else
+		{			
+				
+			if (pSpr->cstat & kSprFlipX)
+				strcat(buffer," x-flipped");
 
-        if (pSpr->cstat & kSprFlipY)
-        {
-            if (pSpr->cstat & kSprFlipX)
-                strcat(buffer," and");
+			if (pSpr->cstat & kSprFlipY)
+			{
+				if (pSpr->cstat & kSprFlipX)
+					strcat(buffer," and");
 
-            strcat(buffer," y-flipped");
-        }
-        
-        scrSetMessage(buffer);
-        return PROC_OKUB;
+				strcat(buffer," y-flipped");
+			}
+		}
+			
+			scrSetMessage(buffer);
+			return PROC_OKUB;
     }
 
     return PROC_FAILB;
@@ -3205,8 +3326,13 @@ static char edKeyProc3D_KEY_L(char key, char ctrl, char shift, char alt)
 
     if (IsHoverSector())
     {
+		if (isSkySector(searchsector, OBJ_CEILING))	
+		{		
         Sky::ToggleFloorShade(searchsector, alt);
         return PROC_OKUB;
+		}
+		scrSetMessage("Sky must be parallaxed to force floorshade");
+		return PROC_FAILB;
     }
 
     if (IsHoverSprite())
@@ -3318,6 +3444,26 @@ static char edKeyProc3D_KEY_P(char key, char ctrl, char shift, char alt)
 
     if (IsHoverSector())
     {
+		if (ctrl && !shift && !alt)
+		{
+			nPlu    = getPluOf(searchstat,      nID);
+			nPic    = getPicOf(searchstat,      nID);
+			nShade  = getShadeOf(searchstat,    nID);	
+			sprintf(title, "%s #%d palookup", GetHoverName(), nID);
+
+			if ((nPlu = pluPick(nPic, nShade, nPlu, title)) < 0)
+			return PROC_FAILB;	
+
+			i = isEffectivePLU(nPic, palookup[nPlu]);
+			buffer[0] = '\0';
+			if (nPlu > 1)
+				sprintf(buffer, "(%d%% efficiency)", i);
+
+			ProcessSectors(roomPalSet, -1, nPlu, BMODE, buffer2);
+
+			scrSetMessage("palookup #%d applied to whole sector %s", nPlu, (nPlu > 1) ? buffer : "");		
+			return PROC_OKUB;
+		}	
         if (ctrl && shift)
         {
             if (isSkySector(searchsector, searchstat))
@@ -3532,6 +3678,8 @@ static char edKeyProc3D_KEY_T(char key, char ctrl, char shift, char alt)
     {
         case OBJ_MASKED:
             pWall = &wall[searchwall];
+			if (pWall->cstat & kWallOneWay)
+				return PROC_FAILB;				  
             if (pWall->cstat & kWallTransluc)  i = 2;
             if (pWall->cstat & kWallTranslucR) i = 1;
             switch (i = IncRotate(i, 3))

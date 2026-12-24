@@ -149,6 +149,7 @@ char sectFXWaveSet(int nSect, int nVal);
 char sectStateSet(int nSect, int nVal);
 char sectShowOrSetupZMotion(int nSect, int nVal);
 char sectClone(int nSect, int);
+char roomPalSet(int nSect, int nVal);
 
 ////////////////////////////////////////////////////
 /***********************************************/

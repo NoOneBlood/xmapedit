@@ -112,11 +112,12 @@
 	[F4] .............................. Import images.
 	[F7] .............................. Change tile animation type.
 	[F8] .............................. Open tile color editor or select palette to paint highlighted tiles.
+	[F] ............................... Add tile to favourites (set name group).
 	[R] ............................... Rotate highlighted tiles.
 	[X] ............................... X-Flip highlighted tiles.
 	[Y] ............................... Y-Flip highlighted tiles.
 	
-	[CTRL] + [V] ...................... Copy highlighted tiles.
+	[CTRL] + [V] ...................... Paste highlighted tiles.
 	[BACKSPACE] ....................... Revert highlighted tiles changes menu.
 	[DELETE] .......................... Erase highlighted tiles (image only).
 	[SHIFT] + [DELETE] ................ Erase highlighted tiles (properties only).
@@ -129,6 +130,11 @@
 	[PAD +] ........................... Faster tile animation speed.
 	[PAD -] ........................... Slower tile animation speed.
 	[PAD 0] ........................... Reset tile animation type, frames and speed.
+
+	[LSHIFT] + [P] .................... Swap Palookup forward.
+	[RSHIFT] + [P] .................... Swap Pallookup backward.
+	[ALT] + [P] ....................... Set Palookup via dialog.
+	[CTRL] + [P] ...................... Reset Palookup.
 		
 	///////////////////
 	// this changes SHADE.DAT! Affects sprites!
@@ -153,6 +159,7 @@
 	---------------------------------------------------
 	[MOUSE3] .......................... Toggle current tile select.
 	[SHIFT] + [~] or [MOUSE3].......... Select many tiles.
+	[CAPSLOCK] ........................ Hide/Show tiles info.
 	
 	SINGLE TILE EDIT MODE:
 	---------------------------------------------------
@@ -165,6 +172,7 @@
 	[PAGE UP / DN] .................... Cycle through tiles by 1.
 	[<] or [>] ........................ Change view angle by 45 degrees.
 	[/] ............................... Set view angle to 0.
+	[P] ............................... Show/Hide Palookups.
 	
 	NAVIGATING:
 	---------------------------------------------------

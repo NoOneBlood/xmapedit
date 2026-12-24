@@ -1265,3 +1265,23 @@ char loopClone(int nWall, int)
     
     return 0;
 }
+
+char roomPalSet(int nSect, int nVal)
+{
+	int s, e, j;
+
+	if (!isSkySector(nSect, OBJ_FLOOR))
+		floorPalSet(nSect, nVal);
+
+	if (!isSkySector(nSect, OBJ_CEILING))
+		ceilPalSet(nSect, nVal);
+	
+	getSectorWalls(nSect, &s, &e);
+	for (j = s; j <= e; j++)
+		wallPalSet(j, nVal);
+
+	for (j = headspritesect[nSect]; j >= 0; j = nextspritesect[j])
+		sprPalSet(&sprite[j], nVal);
+
+	return 1;
+}
