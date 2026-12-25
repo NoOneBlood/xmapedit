@@ -1655,22 +1655,30 @@ static char edKeyProcShared_KEY_D(char key, char ctrl, char shift, char alt)
 static char edKeyProcShared_KEY_E(char key, char ctrl, char shift, char alt)
 {
     spritetype* pSpr; sectortype* pSect;
-    int i;
+    int nVal, i; char* str;
  
-	if (alt)
-	{
-		if (searchstat != OBJ_SPRITE)
-        return PROC_FAILB;
-		
-		pSpr = &sprite[searchwall];
-		if ((i = GetNumberBox("Enter sectnum", pSpr->sectnum, pSpr->sectnum)) == pSpr->sectnum)
-		return PROC_OKB;
-	
-		ChangeSpriteSect(searchwall, ClipRange(i, 0, numsectors - 1));
-		scrSetMessage("sprite[%d].sectnum = %d", searchwall, pSpr->sectnum);
-		return PROC_OKUB;
-	}
-    if (ED2D && !IsHoverSprite() && !helperTranslateToSector())
+    if (IsHoverSprite())
+    {
+        pSpr = &sprite[searchwall];
+        
+        nVal = (alt) ? pSpr->sectnum : pSpr->statnum;
+        str = (alt) ? "sectnum" : "statnum";
+        sprintf(buffer, "Enter %s", str);
+        
+        if ((i = GetNumberBox(buffer, nVal, 0x7FFFFFF)) == 0x7FFFFFF)
+            return PROC_OK;
+        
+        ProcessSprites((alt) ? sprSectnumSet : sprStatnumSet, i, BMODE, buffer);
+        
+        if (alt && i < 0)
+            scrSetMessage("Auto sectnum for %s", buffer);
+        else
+            scrSetMessage("%s %s = %d", buffer, str, (alt) ? pSpr->sectnum : pSpr->statnum);
+        
+        return PROC_OKUB;
+    }
+    
+    if (ED2D && !helperTranslateToSector())
         return PROC_FAILB;
 
     if (IsHoverSector())
@@ -1692,16 +1700,7 @@ static char edKeyProcShared_KEY_E(char key, char ctrl, char shift, char alt)
         return PROC_OKUB;
     }
 
-    if (searchstat != OBJ_SPRITE)
-        return PROC_FAILB;
-    
-    pSpr = &sprite[searchwall];
-    if ((i = GetNumberBox("Enter statnum", pSpr->statnum, pSpr->statnum)) == pSpr->statnum)
-        return PROC_OKB;
-
-    ChangeSpriteStat(searchwall, ClipRange(i, 0, kMaxStatus - 1));
-    scrSetMessage("sprite[%d].statnum = %d", searchwall, pSpr->statnum);
-    return PROC_OKUB;
+    return PROC_FAILB;
 }
 
 // ----------------------------------------------------------------------------- //
@@ -2560,16 +2559,16 @@ static char edKeyProc3D_KEY_BACKSPACE(char key, char ctrl, char shift, char alt)
     {
         case OBJ_WALL:
         case OBJ_MASKED:
-			ProcessWalls(wallFlagsReset, 0, false, BMODE, buffer);
+			ProcessWalls(wallCstatReset, 0, false, BMODE, buffer);
             break;
 
         case OBJ_SPRITE:
-            ProcessSprites(sprFlagsReset, 0, BMODE, buffer);
+            ProcessSprites(sprCstatReset, 0, BMODE, buffer);
             break;
 
         case OBJ_FLOOR:
 		case OBJ_CEILING:
-		    ProcessSectors(IS_FLOOR ? floorFlagsReset : ceilFlagsReset, searchstat, 0, BMODE, buffer);
+		    ProcessSectors(IS_FLOOR ? floorStatReset : ceilStatReset, searchstat, 0, BMODE, buffer);
 		    break;
     }
 		scrSetMessage("%s cstat reset", buffer);
@@ -3184,8 +3183,7 @@ static char edKeyProc3D_KEY_F(char key, char ctrl, char shift, char alt)
         
         ProcessSprites(sprFlipSet, i, BMODE, buffer);
 		
-		if ((pSpr ->cstat & kSprRelMask) == kSprFloor && (pSpr->cstat & kSprOneSided))	
-		
+		if ((pSpr->cstat & kSprRelMask) >= kSprFloor && (pSpr->cstat & kSprOneSided))
 		{
 			switch (pSpr->cstat & kSprFlipMask)
 			{

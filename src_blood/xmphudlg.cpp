@@ -187,7 +187,7 @@ DIALOG_ITEM dlgSprite[] =
     { NO,   1,      0,  1,  1,  NUMBER,         "X-coordinate..: %d",       -13421721,          13421722,           NULL,   NULL,               NO_DEFVAL },
     { NO,   1,      0,  2,  2,  NUMBER,         "Y-coordinate..: %d",       -13421721,          13421722,           NULL,   NULL,               NO_DEFVAL },
     { NO,   1,      0,  3,  3,  NUMBER,         "Z-coordinate..: %d",       -13421721,          13421722,           NULL,   NULL,               NO_DEFVAL },
-    { NO,   1,      0,  4,  4,  NUMBER,         "Sectnum.......: %d",       0,                  kMaxSectors-1,      NULL,   NULL,               NO_DEFVAL },
+    { NO,   1,      0,  4,  4,  NUMBER,         "Sectnum.......: %d",       -1,                 kMaxSectors-1,      NULL,   NULL,               NO_DEFVAL },
     { NO,   1,      0,  5,  5,  NUMBER,         "Statnum.......: %d",       0,                  kMaxStatus-1,       NULL,   NULL,               0         },
     { NO,   1,      0,  6,  6,  NUMBER,         "Hi-tag........: %d",       -32768,             32767,              NULL,   helperSetFlags,     0         },
     { NO,   1,      0,  7,  7,  NUMBER,         "Lo-tag........: %d",       -32768,             32767,              NULL,   NULL,               0         },
@@ -2802,32 +2802,35 @@ void dlgDialogToSprite(DIALOG_HANDLER* pHandle, int nSprite, char flags)
     dassert(nSprite >= 0 && nSprite < kMaxSprites);
     spritetype *pSpr = &sprite[nSprite];
 
-    pSpr->x             = pHandle->GetValue(1);
-    pSpr->y             = pHandle->GetValue(2);
-    pSpr->z             = pHandle->GetValue(3);
-    pSpr->sectnum       = pHandle->GetValue(4);
-    pSpr->statnum       = pHandle->GetValue(5);
-    pSpr->hitag         = pHandle->GetValue(6);
-    pSpr->type          = pHandle->GetValue(7);
-    pSpr->clipdist      = pHandle->GetValue(8);
-    pSpr->extra         = pHandle->GetValue(9);
-
-    pSpr->picnum        = pHandle->GetValue(10);
-    pSpr->shade         = pHandle->GetValue(11);
-    pSpr->pal           = pHandle->GetValue(12);
-    pSpr->xrepeat       = pHandle->GetValue(13);
-    pSpr->yrepeat       = pHandle->GetValue(14);
-    pSpr->xoffset       = pHandle->GetValue(15);
-    pSpr->yoffset       = pHandle->GetValue(16);
-
-    pSpr->cstat         = pHandle->GetValue(18);
-    pSpr->detail        = pHandle->GetValue(19);
-    pSpr->ang           = pHandle->GetValue(20);
-    pSpr->xvel          = pHandle->GetValue(21);
-    pSpr->yvel          = pHandle->GetValue(22);
-    pSpr->zvel          = pHandle->GetValue(23);
     pSpr->owner         = pHandle->GetValue(24);
-
+    pSpr->zvel          = pHandle->GetValue(23);
+    pSpr->yvel          = pHandle->GetValue(22);
+    pSpr->xvel          = pHandle->GetValue(21);
+    pSpr->ang           = pHandle->GetValue(20);
+    pSpr->detail        = pHandle->GetValue(19);
+    pSpr->cstat         = pHandle->GetValue(18);
+    pSpr->yoffset       = pHandle->GetValue(16);
+    pSpr->xoffset       = pHandle->GetValue(15);
+    pSpr->yrepeat       = pHandle->GetValue(14);
+    pSpr->xrepeat       = pHandle->GetValue(13);
+    pSpr->pal           = pHandle->GetValue(12);
+    pSpr->shade         = pHandle->GetValue(11);
+    pSpr->picnum        = pHandle->GetValue(10);
+    pSpr->extra         = pHandle->GetValue(9);
+    pSpr->clipdist      = pHandle->GetValue(8);
+    pSpr->type          = pHandle->GetValue(7);
+    pSpr->hitag         = pHandle->GetValue(6);
+    pSpr->z             = pHandle->GetValue(3);
+    pSpr->y             = pHandle->GetValue(2);
+    pSpr->x             = pHandle->GetValue(1);
+    
+    i = pHandle->GetValue(5);
+    if (pSpr->statnum != i)
+        sprStatnumSet(pSpr, i);
+    
+    i = pHandle->GetValue(4);
+    if (pSpr->sectnum != i || pSpr->sectnum < 0)
+        sprSectnumSet(pSpr, i);
 
     i = pHandle->GetValue(17);
     if (i && (pSpr->cstat & kSprRelMask) != kSprFloor)

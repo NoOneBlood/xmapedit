@@ -36,9 +36,9 @@ char sprZChg(spritetype *pSpr, int nVal);
 char sprZChgNext(spritetype *pSpr, int nVal);
 char sprCstatAdd(spritetype* pSpr, int nVal);
 char sprCstatRem(spritetype* pSpr, int nVal);
+char sprCstatReset(spritetype* pSpr, int nVal);
 char sprFlagsAdd(spritetype* pSpr, int nVal);
-char sprFlagsRem(spritetype* pSpr, int nVal);
-char sprFlagsReset(spritetype* pSpr, int nVal);											   
+char sprFlagsRem(spritetype* pSpr, int nVal);								   
 char sprSizeSet(spritetype* pSpr, int nVal);
 char sprSizeXChg(spritetype* pSpr, int nVal);
 char sprSizeYChg(spritetype* pSpr, int nVal);
@@ -72,7 +72,7 @@ char sprClone(spritetype* pSpr, int);
 
 char wallCstatAdd(int nWall, int nVal);
 char wallCstatRem(int nWall, int nVal);
-char wallFlagsReset(int nWall, int nVal);										 
+char wallCstatReset(int nWall, int nVal);
 char wallCstatAdd_OneWay(int nWall, int nVal);
 char wallCstatAdd_Block(int nWall, int nVal);
 char wallCstatAdd_Mask(int nWall, int);
@@ -105,7 +105,7 @@ char floorSlopeSet(int nSect, int nVal);
 char floorSlopeChg(int nSect, int nVal);
 char floorStatAdd(int nSect, int nVal);
 char floorStatRem(int nSect, int nVal);
-char floorFlagsReset(int nSect, int nVal);										  
+char floorStatReset(int nSect, int nVal);
 char floorShadeSet(int nSect, int nVal);
 char floorPalSet(int nSect, int nVal);
 char floorPicnumSet(int nSect, int nVal);
@@ -126,7 +126,7 @@ char ceilSlopeSet(int nSect, int nVal);
 char ceilSlopeChg(int nSect, int nVal);
 char ceilStatAdd(int nSect, int nVal);
 char ceilStatRem(int nSect, int nVal);
-char ceilFlagsReset(int nSect, int nVal);										 
+char ceilStatReset(int nSect, int nVal);
 char ceilShadeSet(int nSect, int nVal);
 char ceilPalSet(int nSect, int nVal);
 char ceilPicnumSet(int nSect, int nVal);
@@ -153,7 +153,8 @@ char sectFXWaveSet(int nSect, int nVal);
 char sectStateSet(int nSect, int nVal);
 char sectShowOrSetupZMotion(int nSect, int nVal);
 char sectClone(int nSect, int);
-char roomPalSet(int nSect, int nVal);
+char sprStatnumSet(spritetype* pSpr, int nVal);
+char sprSectnumSet(spritetype* pSpr, int nVal);
 
 ////////////////////////////////////////////////////
 /***********************************************/
@@ -163,4 +164,5 @@ char roomPalSet(int nSect, int nVal);
 
 char pointDelete(int nWall, int);
 char loopClone(int nWall, int);
+char roomPalSet(int nSect, int nVal);
 #endif

@@ -2296,7 +2296,7 @@ int ChangeWallLoopSect(int nWall, char relHeight)
     int32_t nSect, nNext, nNew, *pID;
     int32_t s, e;
     
-    char hglt = 0;
+    char tflags, hglt = 0;
     
     while(--i >= 0)
     {
@@ -2409,7 +2409,11 @@ int ChangeWallLoopSect(int nWall, char relHeight)
         if ((s = sectorofwall(nWall)) < 0 || visited[s])
             continue;
         
-        c += sectContentsTransfer(s, -1, inside_SLOW, TRANSF_LOOP|TRANSF_INS_SRC);
+        tflags = TRANSF_LOOP;
+        if ((p->flags & 0x02) == 0)
+            tflags |= TRANSF_INS_SRC;
+        
+        c += sectContentsTransfer(s, -1, inside_SLOW, tflags);
         visited[s] = 1;
     }
     
@@ -2435,34 +2439,35 @@ int ChangeWallLoopSect(int nWall, char relHeight)
 
 int redSectorMake(int nWall)
 {
-    POINT2D buf; VOIDLIST point(sizeof(buf)); IDLIST list(true);
+    walltype* w;
+    VOIDLIST wl(sizeof(*w)); IDLIST list(true);
     int nSect = sectorofwall(nWall), nOSect = nSect, nNext;
-    int32_t c, s, e, r = -5, *p, x;
+    int32_t i, s, e, r = -5, *p;
 
     if (wall[nWall].nextwall >= 0)              return -1;
     if (nSect < 0)                              return -5;
     if (numsectors >= kMaxSectors)              return -4;
     if (!collectOuterWalls(nWall, &list))       return -2;
-    if (numwalls+list.GetLength() >= kMaxWalls) return -3;
+    if (numwalls+list.Length() >= kMaxWalls)    return -3;
 
-    for (c = 0, p = list.GetPtr(); *p >= 0; c++, p++)
+    for (p = list.First(); *p >= 0; p++)
     {
-        buf.x = wall[*p].x, buf.y = wall[*p].y;
-        point.Add(&buf);
+       w = (walltype*)wl.Add();
+       memcpy(w, &wall[nWall], sizeof(wall[0]));
+       getWallCoords(*p, &w->x, &w->y);
     }
 
-    if (insertLoop(-1, (POINT2D*)point.First(), c, &wall[nWall], &sector[nSect]) >= 0)
+    if ((i = insertLoopEx(-1, (walltype*)wl.First(), wl.Length(), ILOOP_AUTO, &sector[nSect])) >= 0)
     {
-        nSect = numsectors - 1;
+        nSect = sectorofwall(i);
         getSectorWalls(nSect, &s, &e);
         while(s <= e && (nNext = findNextWall(s)) >= 0)
         {
-            wall[s].cstat = wall[nNext].cstat = 0;
-            fixrepeats(nNext);
-            fixrepeats(s);
-
+            wall[s].cstat = 0;
             wallAttach(s, sectorofwall(nNext), nNext);
             wallAttach(nNext, nSect, s);
+            fixrepeats(s);
+            
             s++;
         }
 
@@ -2474,8 +2479,7 @@ int redSectorMake(int nWall)
         }
         else
         {
-            numsectors  -= 1;
-            numwalls    -= c;
+            sectDelete(nSect);
             r = -5;
         }
     }

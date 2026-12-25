@@ -99,6 +99,12 @@ char sprCstatRem(spritetype* pSpr, int nVal)
     return 1;
 }
 
+char sprCstatReset(spritetype* pSpr, int nVal)
+{
+    pSpr->cstat = defaultspritecstat;
+    return 1;
+} 
+
 char sprFlagsAdd(spritetype* pSpr, int nVal)
 {
     nVal = (short)nVal;
@@ -119,11 +125,6 @@ char sprFlagsRem(spritetype* pSpr, int nVal)
     return 1;
 }
 
-char sprFlagsReset(spritetype* pSpr, int nVal)
-{
-    pSpr->cstat = kSprOrigin;
-    return 1;
-} 
 char sprSizeSet(spritetype* pSpr, int nVal)
 {
     pSpr->xrepeat = pSpr->yrepeat = nVal;
@@ -299,7 +300,10 @@ char sprFixSector(spritetype* pSpr, int flags)
 {
     int x = pSpr->x, y = pSpr->y;
     int cz, fz, i, s, e, z;
-
+    
+    if (pSpr->zvel & 0x01)
+        return 0; // skip this sprite
+    
     if (inside(x, y, pSpr->sectnum) != 1)
     {
         z = ((tilesizy[pSpr->picnum]*pSpr->yrepeat)<<2);
@@ -348,6 +352,9 @@ char sprFixSector(spritetype* pSpr, int flags)
 
 char sprFixSector2(spritetype* pSpr, int nSect)
 {
+    if (pSpr->zvel & 0x01)
+        return 0; // skip this sprite
+    
     int s = (nSect >= 0) ? nSect : pSpr->sectnum;
     if (FindSector(pSpr->x, pSpr->y, pSpr->z, &s))
     {
@@ -414,7 +421,40 @@ char sprClone(spritetype* pSpr, int)
     return sprCloneEx(pSpr, 0) >= 0;
 }
 
+char sprStatnumSet(spritetype* pSpr, int nVal)
+{
+    if (nVal < 0)
+        return 0;
+    
+    ChangeSpriteStat(pSpr->index, ClipHigh(nVal, kMaxStatus - 1));
+    return pSpr->statnum == nVal;
+}
 
+char sprSectnumSet(spritetype* pSpr, int nVal)
+{
+    int nMax = ClipLow(numsectors - 1, 0);
+    
+    if (nVal < 0)
+    {
+        if (pSpr->zvel & 0x01)
+        {
+            pSpr->zvel &= ~0x01; // enable sectnum auto-correction
+            return sprFixSector(pSpr);
+        }
+        
+        return 0;
+    }
+    
+    ChangeSpriteSect(pSpr->index, ClipHigh(nVal, nMax));
+    
+    if (pSpr->sectnum == nVal)
+    {
+        pSpr->zvel |= 0x01; // disable sectnum auto-correction
+        return 1;
+    }
+    
+    return 0;
+}
 
 ////////////////////////////////////////////////////
 /***********************************************/
@@ -443,11 +483,12 @@ char wallCstatRem(int nWall, int nVal)
     return 1;
 }
 
-char wallFlagsReset(int nWall, int nVal)
+char wallCstatReset(int nWall, int nVal)
 {
     wall[nWall].cstat = 0;
     return 1;
 }
+
 char wallCstatAdd_OneWay(int nWall, int nVal)
 {
     if (wall[nWall].nextwall >= 0)
@@ -735,12 +776,13 @@ char floorStatRem(int nSect, int nVal)
     return 1;
 }
 
-char floorFlagsReset(int nSect, int)
+char floorStatReset(int nSect, int)
 {
     floorSlopeSet(nSect, 0);
     sector[nSect].floorstat = 0;
     return 1;
 }
+
 char floorShadeSet(int nSect, int nVal)
 {
     sector[nSect].floorshade = nVal;
@@ -919,12 +961,13 @@ char ceilStatRem(int nSect, int nVal)
     return 1;
 }
 
-char ceilFlagsReset(int nSect, int)
+char ceilStatReset(int nSect, int)
 {
     ceilSlopeSet(nSect, 0);
     sector[nSect].ceilingstat = 0;
     return 1;
-} 
+}
+
 char ceilShadeSet(int nSect, int nVal)
 {
     sector[nSect].ceilingshade = nVal;

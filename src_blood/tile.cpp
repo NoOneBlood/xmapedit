@@ -32,7 +32,7 @@
 
 
 SYSTEM_TILES gSysTiles;
-BOOL gShowInfo = TRUE;					  
+char gShowTileInfo = 1;					  
 CACHENODE tileNode[kMaxTiles];
 int tileHist[kMaxTiles];
 
@@ -954,11 +954,7 @@ int tilePick( int nTile, int nDefault, int type, char* titleArg, char flags) {
 
         handleevents();
         keyGetHelper(&key, &ctrl, &shift, &alt);
-		if (key == KEY_CAPSLOCK)
-	    {
-        gShowInfo = !gShowInfo;
-        key = 0;
-        }	 
+ 
         if (gArtEd.mode <= kArtEdModeBatch) // draw tile screen
         {
             ////////
@@ -1017,7 +1013,7 @@ int tilePick( int nTile, int nDefault, int type, char* titleArg, char flags) {
                     }
 
                     // overlay info
-                    if (gShowInfo)
+                    if (gShowTileInfo)
                     {
                         sprintf(buffer, "#%d", nDTile); j = gfxGetTextLen(buffer, pFont);
                         gfxPrinTextShadow(x + kMar, y + kMar, gStdColor[14], buffer, pFont);
@@ -1221,6 +1217,9 @@ int tilePick( int nTile, int nDefault, int type, char* titleArg, char flags) {
         switch (key) {
             case KEY_F1:
                 tileShowInfoWindow(nVTile);
+                break;
+            case KEY_CAPSLOCK:
+                gShowTileInfo = !gShowTileInfo;
                 break;
             case KEY_V:
                 if (gArtEd.mode >= kArtEdModeTile2D)

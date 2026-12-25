@@ -731,7 +731,7 @@ int dbConvBuildMapV3(IOBuffer* pIo)
         pSpr->picnum        = sprite3.picnum;
         pSpr->ang           = sprite3.ang;
         pSpr->yvel          = 0;
-        pSpr->zvel          = sprite3.zvel;
+        pSpr->zvel          = 0;
         pSpr->owner         = sprite3.owner;
         pSpr->sectnum       = sprite3.sectnum;
         pSpr->statnum       = sprite3.statnum;
@@ -823,8 +823,8 @@ int dbConvBuildMapV4(IOBuffer* pIo)
         pSpr->clipdist      = 32;
         pSpr->picnum        = sprite4.picnum;
         pSpr->ang           = sprite4.ang;
-        pSpr->yvel          = sprite4.yvel;
-        pSpr->zvel          = sprite4.zvel;
+        pSpr->yvel          = 0;
+        pSpr->zvel          = 0;
         pSpr->owner         = sprite4.owner;
         pSpr->sectnum       = sprite4.sectnum;
         pSpr->statnum       = sprite4.statnum;
@@ -928,8 +928,8 @@ int dbConvBuildMapV5(IOBuffer* pIo)
         sprite[i].sectnum   = sprite5.sectnum;
         sprite[i].statnum   = sprite5.statnum;
         sprite[i].ang       = sprite5.ang;
-        sprite[i].yvel      = sprite5.yvel;
-        sprite[i].zvel      = sprite5.zvel;
+        sprite[i].yvel      = 0;
+        sprite[i].zvel      = 0;
         sprite[i].type      = sprite5.lotag;
         sprite[i].flags     = sprite5.hitag;
         //sprite[i].extra       = sprite5.extra;
@@ -1032,8 +1032,8 @@ int dbConvBuildMapV6(IOBuffer* pIo)
         sprite[i].sectnum   = sprite6.sectnum;
         sprite[i].statnum   = sprite6.statnum;
         sprite[i].ang       = sprite6.ang;
-        sprite[i].yvel      = sprite6.yvel;
-        sprite[i].zvel      = sprite6.zvel;
+        sprite[i].yvel      = 0;
+        sprite[i].zvel      = 0;
         sprite[i].type      = sprite6.lotag;
         sprite[i].flags     = sprite6.hitag;
         //sprite[i].extra       = sprite6.extra;
