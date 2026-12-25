@@ -119,6 +119,11 @@ char sprFlagsRem(spritetype* pSpr, int nVal)
     return 1;
 }
 
+char sprFlagsReset(spritetype* pSpr, int nVal)
+{
+    pSpr->cstat = kSprOrigin;
+    return 1;
+} 
 char sprSizeSet(spritetype* pSpr, int nVal)
 {
     pSpr->xrepeat = pSpr->yrepeat = nVal;
@@ -438,6 +443,11 @@ char wallCstatRem(int nWall, int nVal)
     return 1;
 }
 
+char wallFlagsReset(int nWall, int nVal)
+{
+    wall[nWall].cstat = 0;
+    return 1;
+}
 char wallCstatAdd_OneWay(int nWall, int nVal)
 {
     if (wall[nWall].nextwall >= 0)
@@ -725,6 +735,12 @@ char floorStatRem(int nSect, int nVal)
     return 1;
 }
 
+char floorFlagsReset(int nSect, int)
+{
+    floorSlopeSet(nSect, 0);
+    sector[nSect].floorstat = 0;
+    return 1;
+}
 char floorShadeSet(int nSect, int nVal)
 {
     sector[nSect].floorshade = nVal;
@@ -903,6 +919,12 @@ char ceilStatRem(int nSect, int nVal)
     return 1;
 }
 
+char ceilFlagsReset(int nSect, int)
+{
+    ceilSlopeSet(nSect, 0);
+    sector[nSect].ceilingstat = 0;
+    return 1;
+} 
 char ceilShadeSet(int nSect, int nVal)
 {
     sector[nSect].ceilingshade = nVal;
@@ -1274,6 +1296,7 @@ char roomPalSet(int nSect, int nVal)
 		floorPalSet(nSect, nVal);
 
 	if (!isSkySector(nSect, OBJ_CEILING))
+ 							 
 		ceilPalSet(nSect, nVal);
 	
 	getSectorWalls(nSect, &s, &e);
@@ -1282,6 +1305,7 @@ char roomPalSet(int nSect, int nVal)
 
 	for (j = headspritesect[nSect]; j >= 0; j = nextspritesect[j])
 		sprPalSet(&sprite[j], nVal);
-
+	
 	return 1;
+	
 }

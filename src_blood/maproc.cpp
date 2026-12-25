@@ -1153,7 +1153,8 @@ static char edKeyProcShared_KEY_HOME(char key, char ctrl, char shift, char alt)
 	       clampCamera();
 		}
         else
-            scrSetMessage ("Sir - %s #%d Not Appearing In This Film", gSearchStatNames[nType], nSearchID);
+		{
+            scrSetMessage ("Sir - %s #%d Not Appearing In This Film", gSearchStatNames[nType], nID);
             return PROC_OKUB;
         }
         
@@ -2016,7 +2017,6 @@ static char edKeyProcShared_KEY_U(char key, char ctrl, char shift, char alt)
 
         nShade = getShadeOf(searchstat, nID);
         if ((nShade = GetNumberBox("Shade", nShade, -1)) == -1)
-
         nShade = ClipRange(nShade, -128, 127);
 												
 		switch (searchstat)
@@ -2080,7 +2080,7 @@ static char edKeyProcShared_KEY_W(char key, char ctrl, char shift, char alt)
 	// change lighting waveform
 	if (shift && ED3D) 
     {
-								   
+		   
         nXSect = GetXSector(searchsector);
         nWave = xsector[nXSect].shadeWave;
 		
@@ -2124,7 +2124,7 @@ static char edKeyProcShared_KEY_W(char key, char ctrl, char shift, char alt)
         return PROC_OKUB;
 	}
 		
-    //2D Comments			 
+    //2D Comments
     if (gCmtPrefs.enabled)
     {
         gScreen2D.GetPoint(searchx, searchy, &x1, &y1), x2 = x1, y2 = y1;
@@ -2562,15 +2562,15 @@ static char edKeyProc3D_KEY_BACKSPACE(char key, char ctrl, char shift, char alt)
         case OBJ_MASKED:
 			ProcessWalls(wallFlagsReset, 0, false, BMODE, buffer);
             break;
-							 
+
         case OBJ_SPRITE:
             ProcessSprites(sprFlagsReset, 0, BMODE, buffer);
             break;
-							 
+
         case OBJ_FLOOR:
 		case OBJ_CEILING:
 		    ProcessSectors(IS_FLOOR ? floorFlagsReset : ceilFlagsReset, searchstat, 0, BMODE, buffer);
-		    break;				 
+		    break;
     }
 		scrSetMessage("%s cstat reset", buffer);
 		return PROC_OKUB;
@@ -2704,7 +2704,6 @@ static char edKeyProc3D_KEY_PAGEDN(char key, char ctrl, char shift, char alt)
         ProcessSprites(sprInHglt(searchwall) ? sprZChg : sprZChgNext, nStep, BMODE);
         z = sprite[searchwall].z;
     }
-
 
     if (z != 0x80000000)
     {
@@ -3667,7 +3666,7 @@ static char edKeyProc3D_KEY_T(char key, char ctrl, char shift, char alt)
         case OBJ_MASKED:
             pWall = &wall[searchwall];
 			if (pWall->cstat & kWallOneWay)
-				return PROC_FAILB;				  
+				return PROC_FAILB;
             if (pWall->cstat & kWallTransluc)  i = 2;
             if (pWall->cstat & kWallTranslucR) i = 1;
             switch (i = IncRotate(i, 3))
